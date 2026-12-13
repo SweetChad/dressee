@@ -1,0 +1,17 @@
+# Caches and package managers
+.cache/
+.npm/
+.local/
+node_modules/
+
+# Installed CLI binaries (tools, not project source)
+.opencode/bin/
+
+# Shell history / session artifacts
+.bash_history
+.motd_shown
+
+# Logs and OS/editor noise
+*.log
+.DS_Store
+Thumbs.db
