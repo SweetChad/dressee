@@ -1,0 +1,342 @@
+import 'package:dressee/data/library/library.dart';
+import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/ui/theme/app_colors.dart';
+import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Profile screen showing the user's favorites and viewing history.
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key, required this.library});
+
+  final LibraryRepository library;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  List<Outfit>? _favorites;
+  List<HistoryEntry>? _history;
+  Object? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final favorites = await widget.library.getFavorites();
+      final history = await widget.library.getHistory();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _favorites = favorites;
+        _history = history;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _removeFavorite(String outfitId) async {
+    await widget.library.removeFavorite(outfitId);
+    if (!mounted) {
+      return;
+    }
+    await _load();
+  }
+
+  Future<void> _clearHistory() async {
+    await widget.library.clearHistory();
+    if (!mounted) {
+      return;
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Профиль')),
+        body: const Center(
+          child: CircularProgressIndicator(key: Key('profile-loading')),
+        ),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Профиль')),
+        body: _ErrorState(onRetry: _load),
+      );
+    }
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Профиль'),
+          bottom: const TabBar(
+            tabs: <Widget>[
+              Tab(text: 'Избранное'),
+              Tab(text: 'История'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: <Widget>[
+            _buildFavorites(),
+            _buildHistory(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFavorites() {
+    final favorites = _favorites ?? const <Outfit>[];
+    if (favorites.isEmpty) {
+      return const _EmptyState(
+        key: Key('favorites-empty'),
+        icon: Icons.favorite_border,
+        title: 'В избранном пока пусто',
+        subtitle: 'Добавляйте образы в избранное, чтобы вернуться к ним позже.',
+      );
+    }
+    return ListView.separated(
+      key: const Key('favorites-list'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      itemCount: favorites.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) {
+        final outfit = favorites[index];
+        return _FavoriteCard(
+          outfit: outfit,
+          onRemove: () => _removeFavorite(outfit.id),
+        );
+      },
+    );
+  }
+
+  Widget _buildHistory() {
+    final history = _history ?? const <HistoryEntry>[];
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: <Widget>[
+              TextButton(
+                key: const Key('history-clear'),
+                onPressed: _clearHistory,
+                child: const Text('Очистить историю'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: history.isEmpty
+              ? const _EmptyState(
+                  key: Key('history-empty'),
+                  icon: Icons.history,
+                  title: 'История пока пуста',
+                  subtitle: 'Показанные образы появятся здесь с датой показа.',
+                )
+              : ListView.separated(
+                  key: const Key('history-list'),
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: history.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
+                  itemBuilder: (context, index) =>
+                      _HistoryCard(entry: history[index]),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FavoriteCard extends StatelessWidget {
+  const _FavoriteCard({required this.outfit, required this.onRemove});
+
+  final Outfit outfit;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: Key('favorite-item-${outfit.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(outfit.name, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    _formatDate(outfit.createdAt),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: Key('favorite-remove-${outfit.id}'),
+              onPressed: onRemove,
+              tooltip: 'Убрать из избранного',
+              icon: const Icon(Icons.delete_outline),
+              color: AppColors.danger,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryCard extends StatelessWidget {
+  const _HistoryCard({required this.entry});
+
+  final HistoryEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: Key('history-item-${entry.outfit.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(entry.outfit.name, style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              _formatDateTime(entry.shownAt),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(icon, size: AppSpacing.xxl * 2, color: AppColors.border),
+            const SizedBox(height: AppSpacing.lg),
+            Text(title, style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textMuted,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorState extends StatelessWidget {
+  const _ErrorState({required this.onRetry});
+
+  final Future<void> Function() onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      key: const Key('profile-error'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: AppSpacing.xxl * 2,
+              color: AppColors.danger,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Не удалось загрузить профиль', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Проверьте подключение и попробуйте ещё раз.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textMuted,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton(
+              key: const Key('profile-retry'),
+              onPressed: onRetry,
+              child: const Text('Повторить'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _twoDigits(int value) => value.toString().padLeft(2, '0');
+
+String _formatDate(DateTime date) =>
+    '${_twoDigits(date.day)}.${_twoDigits(date.month)}.${date.year}';
+
+String _formatDateTime(DateTime date) =>
+    '${_formatDate(date)} ${_twoDigits(date.hour)}:${_twoDigits(date.minute)}';
