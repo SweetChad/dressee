@@ -1,30 +1,68 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:dressee/data/data.dart';
+import 'package:dressee/data/library/library.dart';
+import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:dressee/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('starts on wardrobe and switches between tabs', (tester) async {
+    await tester.pumpWidget(
+      DresseeApp(
+        wardrobe: InMemoryWardrobeRepository(),
+        outfits: InMemoryOutfitRepository(),
+        library: InMemoryLibraryRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Гардероб'), findsWidgets);
+    expect(find.byKey(const Key('wardrobe-empty')), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('looks-empty')), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Избранное'), findsWidgets);
+    expect(find.text('История'), findsWidgets);
+  });
+
+  testWidgets('shows generated looks for a complete wardrobe', (tester) async {
+    final createdAt = DateTime.utc(2026, 12, 15);
+
+    WardrobeItem item(String id, ItemCategory category) => WardrobeItem(
+      id: id,
+      name: id,
+      category: category,
+      colors: const ['#1C1B1A'],
+      seasons: Season.values.toSet(),
+      formality: Formality.casual,
+      pattern: Pattern.solid,
+      createdAt: createdAt,
+    );
+
+    await tester.pumpWidget(
+      DresseeApp(
+        wardrobe: InMemoryWardrobeRepository(
+          initialItems: [
+            item('top-1', ItemCategory.top),
+            item('bottom-1', ItemCategory.bottom),
+            item('shoes-1', ItemCategory.shoes),
+          ],
+        ),
+        outfits: InMemoryOutfitRepository(),
+        library: InMemoryLibraryRepository(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('looks-list')), findsOneWidget);
+    expect(find.text('Новый образ'), findsWidgets);
   });
 }
