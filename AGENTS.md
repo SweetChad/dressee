@@ -47,3 +47,9 @@ C:\src\flutter\bin\flutter.bat test test\domain
 
 Работать только в своём Git Worktree и только с файлами, указанными в `PLAN.md`
 для этой задачи. `lib/main.dart` и `test/widget_test.dart` не трогать до T16.
+
+## Возобновление после паузы
+
+Новый чат/сессия: «Прочитай SPEC.md, PLAN.md, PROGRESS.md, AGENTS.md и продолжи
+с “Следующий шаг” в PROGRESS.md». Не переделывать уже слитые задачи; сверяться с
+журналом и `git log`.
