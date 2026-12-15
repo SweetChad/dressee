@@ -1,7 +1,10 @@
 import 'package:dressee/data/data.dart';
+import 'package:dressee/data/library/library.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/services/share/outfit_share_payload.dart';
+import 'package:dressee/services/share/share_service.dart';
 import 'package:dressee/ui/context/context_selector.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -14,11 +17,15 @@ class LooksScreen extends StatefulWidget {
     required this.recommendationService,
     required this.wardrobe,
     this.initialContext = const OutfitContext(),
+    this.library,
+    this.shareService,
   });
 
   final RecommendationService recommendationService;
   final WardrobeRepository wardrobe;
   final OutfitContext initialContext;
+  final LibraryRepository? library;
+  final ShareService? shareService;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -78,6 +85,84 @@ class _LooksScreenState extends State<LooksScreen> {
     _load();
   }
 
+  Future<Outfit> _resolveOutfit(
+    Recommendation recommendation,
+    DateTime now,
+  ) async {
+    final outfitId = recommendation.outfitId;
+    if (outfitId != null) {
+      final saved = await widget.recommendationService.outfits.getById(
+        outfitId,
+      );
+      if (saved != null) {
+        return saved;
+      }
+    }
+    final outfit = Outfit(
+      id: 'generated-${now.microsecondsSinceEpoch}',
+      name: 'Новый образ',
+      itemIds: recommendation.itemIds,
+      context: _context,
+      createdAt: now,
+      source: OutfitSource.generated,
+    );
+    await widget.recommendationService.outfits.save(outfit);
+    return outfit;
+  }
+
+  Future<void> _addFavorite(Recommendation recommendation) async {
+    final library = widget.library;
+    if (library == null) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final now = DateTime.now();
+    final outfit = await _resolveOutfit(recommendation, now);
+    final favorite = outfit.copyWith(favorite: true);
+    await widget.recommendationService.outfits.save(favorite);
+    await library.addFavorite(favorite);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Добавлено в избранное')),
+    );
+  }
+
+  Future<void> _addToHistory(Recommendation recommendation) async {
+    final library = widget.library;
+    if (library == null) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final now = DateTime.now();
+    final outfit = await _resolveOutfit(recommendation, now);
+    await library.addToHistory(outfit, now);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Добавлено в историю')),
+    );
+  }
+
+  Future<void> _share(Recommendation recommendation) async {
+    final shareService = widget.shareService;
+    if (shareService == null) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final outfit = await _resolveOutfit(recommendation, DateTime.now());
+    final payload = buildOutfitSharePayload(outfit);
+    final result = await shareService.share(payload);
+    if (!mounted) {
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(content: Text(result.message ?? 'Не удалось поделиться')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -132,11 +217,23 @@ class _LooksScreenState extends State<LooksScreen> {
       ),
       itemCount: recommendations.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) => _LookCard(
-        index: index,
-        recommendation: recommendations[index],
-        itemNames: _itemNames,
-      ),
+      itemBuilder: (context, index) {
+        final recommendation = recommendations[index];
+        return _LookCard(
+          index: index,
+          recommendation: recommendation,
+          itemNames: _itemNames,
+          onFavorite: widget.library == null
+              ? null
+              : () => _addFavorite(recommendation),
+          onHistory: widget.library == null
+              ? null
+              : () => _addToHistory(recommendation),
+          onShare: widget.shareService == null
+              ? null
+              : () => _share(recommendation),
+        );
+      },
     );
   }
 }
@@ -146,11 +243,17 @@ class _LookCard extends StatelessWidget {
     required this.index,
     required this.recommendation,
     required this.itemNames,
+    this.onFavorite,
+    this.onHistory,
+    this.onShare,
   });
 
   final int index;
   final Recommendation recommendation;
   final Map<String, String> itemNames;
+  final VoidCallback? onFavorite;
+  final VoidCallback? onHistory;
+  final VoidCallback? onShare;
 
   @override
   Widget build(BuildContext context) {
@@ -254,6 +357,34 @@ class _LookCard extends StatelessWidget {
                   ),
                 ),
             ],
+            if (onFavorite != null || onHistory != null || onShare != null)
+              ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.sm,
+                  children: <Widget>[
+                    if (onFavorite != null)
+                      TextButton(
+                        key: Key('looks-favorite-$index'),
+                        onPressed: onFavorite,
+                        child: const Text('В избранное'),
+                      ),
+                    if (onHistory != null)
+                      TextButton(
+                        key: Key('looks-history-$index'),
+                        onPressed: onHistory,
+                        child: const Text('В историю'),
+                      ),
+                    if (onShare != null)
+                      TextButton(
+                        key: Key('looks-share-$index'),
+                        onPressed: onShare,
+                        child: const Text('Поделиться'),
+                      ),
+                  ],
+                ),
+              ],
             const _ReferenceSlot(),
           ],
         ),

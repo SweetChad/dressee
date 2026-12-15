@@ -1,6 +1,7 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/services/share/stub_share_service.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
 import 'package:dressee/ui/profile/profile_screen.dart';
 import 'package:dressee/ui/theme/app_theme.dart';
@@ -74,6 +75,8 @@ class _RootShellState extends State<_RootShell> {
       LooksScreen(
         recommendationService: _recommendations,
         wardrobe: widget.wardrobe,
+        library: widget.library,
+        shareService: StubShareService(),
       ),
       ProfileScreen(library: widget.library),
     ];
