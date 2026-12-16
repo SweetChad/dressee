@@ -1,4 +1,5 @@
 import 'package:dressee/data/data.dart';
+import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -22,6 +23,7 @@ class WardrobeScreen extends StatefulWidget {
     this.recognition,
     this.photoPicker,
     this.cameraPicker,
+    this.photoStorage,
   });
 
   final WardrobeRepository repository;
@@ -35,6 +37,9 @@ class WardrobeScreen extends StatefulWidget {
   /// Camera source used for taking photos; defaults to the system camera.
   final PhotoPicker? cameraPicker;
 
+  /// Durable storage for picked photos; defaults to passthrough.
+  final PhotoStorage? photoStorage;
+
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
 }
@@ -46,6 +51,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       widget.photoPicker ?? pickPhotoFromGallery;
   late final PhotoPicker _cameraPicker =
       widget.cameraPicker ?? pickPhotoFromCamera;
+  late final PhotoStorage _photoStorage =
+      widget.photoStorage ?? const PassthroughPhotoStorage();
 
   List<WardrobeItem>? _items;
   Object? _error;
@@ -92,6 +99,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         recognition: _recognition,
         photoPicker: _photoPicker,
         cameraPicker: _cameraPicker,
+        photoStorage: _photoStorage,
       ),
     );
     if (item == null) {
@@ -110,6 +118,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         recognition: _recognition,
         photoPicker: _photoPicker,
         cameraPicker: _cameraPicker,
+        photoStorage: _photoStorage,
       ),
     );
     if (updated == null) {
@@ -180,19 +189,30 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     setState(() => _recognizingOutfit = true);
 
     try {
-      final String? path;
+      final String? pickedPath;
       final RecognitionResult result;
       try {
-        path = await _photoPicker();
-        if (path == null) {
+        pickedPath = await _photoPicker();
+        if (pickedPath == null) {
           return;
         }
-        result = await _recognition.recognizeOutfit(path);
+        result = await _recognition.recognizeOutfit(pickedPath);
       } catch (_) {
         if (!mounted) {
           return;
         }
         _showMessage('Не удалось распознать образ');
+        return;
+      }
+
+      final String path;
+      try {
+        path = await _photoStorage.persist(pickedPath);
+      } catch (_) {
+        if (!mounted) {
+          return;
+        }
+        _showMessage('Не удалось сохранить фото');
         return;
       }
 
