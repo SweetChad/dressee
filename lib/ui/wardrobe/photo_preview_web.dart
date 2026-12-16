@@ -1,6 +1,8 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
-/// Displays a photo from a browser URL (including `blob:` URLs).
+/// Displays a photo from a browser URL, including `blob:` and `data:` URLs.
 class PhotoPreview extends StatelessWidget {
   const PhotoPreview({
     super.key,
@@ -15,6 +17,23 @@ class PhotoPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (path.startsWith('data:')) {
+      final comma = path.indexOf(',');
+      if (comma > 0) {
+        try {
+          final bytes = base64Decode(path.substring(comma + 1));
+          return Image.memory(
+            bytes,
+            width: width,
+            height: height,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) => _Placeholder(width: width, height: height),
+          );
+        } catch (_) {
+          // Fall through to the network image below.
+        }
+      }
+    }
     return Image.network(
       path,
       width: width,

@@ -1,5 +1,6 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
+import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
@@ -23,6 +24,7 @@ class LooksScreen extends StatefulWidget {
     this.library,
     this.shareService,
     this.photoPicker,
+    this.photoStorage,
   });
 
   final RecommendationService recommendationService;
@@ -31,6 +33,7 @@ class LooksScreen extends StatefulWidget {
   final LibraryRepository? library;
   final ShareService? shareService;
   final PhotoPicker? photoPicker;
+  final PhotoStorage? photoStorage;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -165,6 +168,7 @@ class _LooksScreenState extends State<LooksScreen> {
         items: items,
         context: _context,
         photoPicker: widget.photoPicker,
+        photoStorage: widget.photoStorage,
       ),
     );
     if (outfit == null) {

@@ -12,11 +12,13 @@ import 'package:material_ui/material_ui.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await createPlatformLocalStorage();
+  final photoStorage = await createPlatformPhotoStorage();
   runApp(
     DresseeApp(
       wardrobe: LocalWardrobeRepository(storage: storage),
       outfits: LocalOutfitRepository(storage: storage),
       library: LocalLibraryRepository(storage: storage),
+      photoStorage: photoStorage,
     ),
   );
 }
@@ -28,13 +30,16 @@ class DresseeApp extends StatelessWidget {
     WardrobeRepository? wardrobe,
     OutfitRepository? outfits,
     LibraryRepository? library,
+    PhotoStorage? photoStorage,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
-       library = library ?? InMemoryLibraryRepository();
+       library = library ?? InMemoryLibraryRepository(),
+       photoStorage = photoStorage ?? const PassthroughPhotoStorage();
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
   final LibraryRepository library;
+  final PhotoStorage photoStorage;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +51,7 @@ class DresseeApp extends StatelessWidget {
         wardrobe: wardrobe,
         outfits: outfits,
         library: library,
+        photoStorage: photoStorage,
       ),
     );
   }
@@ -56,11 +62,13 @@ class _RootShell extends StatefulWidget {
     required this.wardrobe,
     required this.outfits,
     required this.library,
+    required this.photoStorage,
   });
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
   final LibraryRepository library;
+  final PhotoStorage photoStorage;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -79,12 +87,16 @@ class _RootShellState extends State<_RootShell> {
       outfits: widget.outfits,
     );
     _pages = [
-      WardrobeScreen(repository: widget.wardrobe),
+      WardrobeScreen(
+        repository: widget.wardrobe,
+        photoStorage: widget.photoStorage,
+      ),
       LooksScreen(
         recommendationService: _recommendations,
         wardrobe: widget.wardrobe,
         library: widget.library,
         shareService: StubShareService(),
+        photoStorage: widget.photoStorage,
       ),
       ProfileScreen(library: widget.library, outfits: widget.outfits),
     ];

@@ -1,3 +1,4 @@
+import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -16,11 +17,13 @@ class AddOutfitSheet extends StatefulWidget {
     required this.items,
     required this.context,
     this.photoPicker,
+    this.photoStorage,
   });
 
   final List<WardrobeItem> items;
   final OutfitContext context;
   final PhotoPicker? photoPicker;
+  final PhotoStorage? photoStorage;
 
   @override
   State<AddOutfitSheet> createState() => _AddOutfitSheetState();
@@ -31,6 +34,8 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
 
   late final PhotoPicker _photoPicker =
       widget.photoPicker ?? pickPhotoFromGallery;
+  late final PhotoStorage _photoStorage =
+      widget.photoStorage ?? const PassthroughPhotoStorage();
 
   final Set<String> _selectedItemIds = <String>{};
   String? _photoPath;
@@ -45,8 +50,21 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
   }
 
   Future<void> _pickPhoto() async {
-    final path = await _photoPicker();
-    if (path == null || !mounted) {
+    final pickedPath = await _photoPicker();
+    if (pickedPath == null || !mounted) {
+      return;
+    }
+    final String path;
+    try {
+      path = await _photoStorage.persist(pickedPath);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _photoError = 'Не удалось сохранить фото');
+      return;
+    }
+    if (!mounted) {
       return;
     }
     setState(() {

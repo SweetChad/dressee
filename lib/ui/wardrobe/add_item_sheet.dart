@@ -1,3 +1,4 @@
+import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
@@ -21,6 +22,7 @@ class AddItemSheet extends StatefulWidget {
     this.recognition,
     this.photoPicker,
     this.cameraPicker,
+    this.photoStorage,
   });
 
   /// Existing item to edit; `null` creates a new item.
@@ -34,6 +36,9 @@ class AddItemSheet extends StatefulWidget {
 
   /// Camera photo source used by the camera action.
   final PhotoPicker? cameraPicker;
+
+  /// Durable storage for picked photos; defaults to passthrough.
+  final PhotoStorage? photoStorage;
 
   @override
   State<AddItemSheet> createState() => _AddItemSheetState();
@@ -56,6 +61,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
       widget.photoPicker ?? pickPhotoFromGallery;
   late final PhotoPicker _cameraPicker =
       widget.cameraPicker ?? pickPhotoFromCamera;
+  late final PhotoStorage _photoStorage =
+      widget.photoStorage ?? const PassthroughPhotoStorage();
 
   ItemCategory _category = ItemCategory.top;
   Pattern _pattern = Pattern.solid;
@@ -100,8 +107,21 @@ class _AddItemSheetState extends State<AddItemSheet> {
     });
 
     try {
-      final path = await picker();
-      if (path == null) {
+      final pickedPath = await picker();
+      if (pickedPath == null) {
+        return;
+      }
+      if (!mounted) {
+        return;
+      }
+      final String path;
+      try {
+        path = await _photoStorage.persist(pickedPath);
+      } catch (_) {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _photoError = 'Не удалось сохранить фото');
         return;
       }
       if (!mounted) {
@@ -110,7 +130,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       // Keep the picked photo even if recognition fails, so the user can
       // still save the item manually.
       setState(() => _photoPath = path);
-      final result = await _recognition.recognizeItem(path);
+      final result = await _recognition.recognizeItem(pickedPath);
       final primary = result.primary;
       if (primary == null) {
         throw StateError('no recognized items');
