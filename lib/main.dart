@@ -1,5 +1,6 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
+import 'package:dressee/data/local/local.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
 import 'package:dressee/services/share/stub_share_service.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
@@ -8,9 +9,16 @@ import 'package:dressee/ui/theme/app_theme.dart';
 import 'package:dressee/ui/wardrobe/wardrobe_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(DresseeApp());
+  final storage = await createPlatformLocalStorage();
+  runApp(
+    DresseeApp(
+      wardrobe: LocalWardrobeRepository(storage: storage),
+      outfits: LocalOutfitRepository(storage: storage),
+      library: LocalLibraryRepository(storage: storage),
+    ),
+  );
 }
 
 /// Root widget of the dressee app.
