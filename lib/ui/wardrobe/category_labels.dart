@@ -27,3 +27,25 @@ const Map<Pattern, String> patternLabels = <Pattern, String>{
 };
 
 String patternLabel(Pattern pattern) => patternLabels[pattern] ?? pattern.name;
+
+/// Russian labels for [Season] used across the wardrobe UI.
+const Map<Season, String> seasonLabels = <Season, String>{
+  Season.winter: 'Зима',
+  Season.spring: 'Весна',
+  Season.summer: 'Лето',
+  Season.autumn: 'Осень',
+};
+
+String seasonLabel(Season season) => seasonLabels[season] ?? season.name;
+
+/// Russian labels for [Formality] used across the wardrobe UI.
+const Map<Formality, String> formalityLabels = <Formality, String>{
+  Formality.sport: 'Спортивный',
+  Formality.casual: 'Повседневный',
+  Formality.smartCasual: 'Смарт-кэжуал',
+  Formality.business: 'Деловой',
+  Formality.formal: 'Торжественный',
+};
+
+String formalityLabel(Formality formality) =>
+    formalityLabels[formality] ?? formality.name;

@@ -1,14 +1,17 @@
 import 'package:dressee/data/library/library.dart';
+import 'package:dressee/data/repositories/outfit_repository.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/wardrobe/photo_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Profile screen showing the user's favorites and viewing history.
+/// Profile screen showing the user's saved outfits, favorites and history.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.library});
+  const ProfileScreen({super.key, required this.library, this.outfits});
 
   final LibraryRepository library;
+  final OutfitRepository? outfits;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -17,6 +20,7 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   List<Outfit>? _favorites;
   List<HistoryEntry>? _history;
+  List<Outfit>? _outfits;
   Object? _error;
   bool _loading = true;
 
@@ -34,12 +38,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final favorites = await widget.library.getFavorites();
       final history = await widget.library.getHistory();
+      final outfits = widget.outfits == null
+          ? const <Outfit>[]
+          : await widget.outfits!.getAll();
       if (!mounted) {
         return;
       }
       setState(() {
         _favorites = favorites;
         _history = history;
+        _outfits = outfits;
         _loading = false;
       });
     } catch (error) {
@@ -85,15 +93,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
         body: _ErrorState(onRetry: _load),
       );
     }
+    final hasOutfits = widget.outfits != null;
     return DefaultTabController(
-      length: 2,
+      length: hasOutfits ? 3 : 2,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Профиль'),
-          bottom: const TabBar(
+          bottom: TabBar(
             tabs: <Widget>[
-              Tab(text: 'Избранное'),
-              Tab(text: 'История'),
+              const Tab(text: 'Избранное'),
+              const Tab(text: 'История'),
+              if (hasOutfits) const Tab(text: 'Образы'),
             ],
           ),
         ),
@@ -101,9 +111,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: <Widget>[
             _buildFavorites(),
             _buildHistory(),
+            if (hasOutfits) _buildOutfits(),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildOutfits() {
+    final outfits = _outfits ?? const <Outfit>[];
+    if (outfits.isEmpty) {
+      return const _EmptyState(
+        key: Key('outfits-empty'),
+        icon: Icons.checkroom_outlined,
+        title: 'Образов пока нет',
+        subtitle: 'Сохраните готовый образ, чтобы вернуться к нему позже.',
+      );
+    }
+    return ListView.separated(
+      key: const Key('outfits-list'),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      itemCount: outfits.length,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+      itemBuilder: (context, index) => _OutfitCard(outfit: outfits[index]),
     );
   }
 
@@ -242,6 +272,57 @@ class _HistoryCard extends StatelessWidget {
               _formatDateTime(entry.shownAt),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OutfitCard extends StatelessWidget {
+  const _OutfitCard({required this.outfit});
+
+  final Outfit outfit;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      key: Key('outfit-item-${outfit.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (outfit.photoPath != null) ...<Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: PhotoPreview(
+                    key: Key('outfit-photo-${outfit.id}'),
+                    path: outfit.photoPath!,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(outfit.name, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    _formatDate(outfit.createdAt),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

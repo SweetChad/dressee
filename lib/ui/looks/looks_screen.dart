@@ -8,7 +8,10 @@ import 'package:dressee/services/share/share_service.dart';
 import 'package:dressee/ui/context/context_selector.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/wardrobe/photo_picker.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'add_outfit_sheet.dart';
 
 /// Recommendations screen showing saved and freshly generated outfits.
 class LooksScreen extends StatefulWidget {
@@ -19,6 +22,7 @@ class LooksScreen extends StatefulWidget {
     this.initialContext = const OutfitContext(),
     this.library,
     this.shareService,
+    this.photoPicker,
   });
 
   final RecommendationService recommendationService;
@@ -26,6 +30,7 @@ class LooksScreen extends StatefulWidget {
   final OutfitContext initialContext;
   final LibraryRepository? library;
   final ShareService? shareService;
+  final PhotoPicker? photoPicker;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -35,6 +40,7 @@ class _LooksScreenState extends State<LooksScreen> {
   late OutfitContext _context;
   List<Recommendation>? _recommendations;
   Map<String, String> _itemNames = const <String, String>{};
+  Map<String, String> _outfitNames = const <String, String>{};
   Object? _error;
   bool _loading = true;
 
@@ -55,6 +61,8 @@ class _LooksScreenState extends State<LooksScreen> {
         _context,
       );
       final items = await widget.wardrobe.getAll();
+      final savedOutfits = await widget.recommendationService.outfits
+          .getAll();
       if (!mounted) {
         return;
       }
@@ -63,8 +71,12 @@ class _LooksScreenState extends State<LooksScreen> {
         _itemNames = <String, String>{
           for (final item in items) item.id: item.name,
         };
+        _outfitNames = <String, String>{
+          for (final outfit in savedOutfits) outfit.id: outfit.name,
+        };
         _loading = false;
       });
+      await _markShown(recommendations);
     } catch (error) {
       if (!mounted) {
         return;
@@ -108,6 +120,79 @@ class _LooksScreenState extends State<LooksScreen> {
     );
     await widget.recommendationService.outfits.save(outfit);
     return outfit;
+  }
+
+  /// Records the display time of saved outfits so recommendations can put
+  /// recently shown looks at the end of the list.
+  Future<void> _markShown(List<Recommendation> recommendations) async {
+    final now = DateTime.now();
+    for (final recommendation in recommendations) {
+      final outfitId = recommendation.outfitId;
+      if (outfitId == null) {
+        continue;
+      }
+      try {
+        await widget.recommendationService.outfits.markShown(outfitId, now);
+      } catch (_) {
+        // A missing or read-only outfit must not break the recommendations.
+      }
+    }
+  }
+
+  Future<void> _openAddOutfit() async {
+    final List<WardrobeItem> items;
+    try {
+      items = await widget.wardrobe.getAll();
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось загрузить вещи');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (items.isEmpty) {
+      _showMessage('Сначала добавьте вещи в гардероб');
+      return;
+    }
+    final outfit = await showModalBottomSheet<Outfit>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AddOutfitSheet(
+        items: items,
+        context: _context,
+        photoPicker: widget.photoPicker,
+      ),
+    );
+    if (outfit == null) {
+      return;
+    }
+    try {
+      await widget.recommendationService.outfits.save(outfit);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось сохранить образ');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    await _load();
+    if (!mounted) {
+      return;
+    }
+    _showMessage('Образ сохранён');
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> _addFavorite(Recommendation recommendation) async {
@@ -170,6 +255,12 @@ class _LooksScreenState extends State<LooksScreen> {
         title: const Text('Образы'),
         actions: [
           IconButton(
+            key: const Key('looks-add-outfit'),
+            onPressed: _openAddOutfit,
+            tooltip: 'Добавить образ',
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+          ),
+          IconButton(
             key: const Key('looks-refresh'),
             onPressed: _load,
             tooltip: 'Обновить образы',
@@ -223,6 +314,7 @@ class _LooksScreenState extends State<LooksScreen> {
           index: index,
           recommendation: recommendation,
           itemNames: _itemNames,
+          savedName: _outfitNames[recommendation.outfitId],
           onFavorite: widget.library == null
               ? null
               : () => _addFavorite(recommendation),
@@ -243,6 +335,7 @@ class _LookCard extends StatelessWidget {
     required this.index,
     required this.recommendation,
     required this.itemNames,
+    this.savedName,
     this.onFavorite,
     this.onHistory,
     this.onShare,
@@ -251,6 +344,7 @@ class _LookCard extends StatelessWidget {
   final int index;
   final Recommendation recommendation;
   final Map<String, String> itemNames;
+  final String? savedName;
   final VoidCallback? onFavorite;
   final VoidCallback? onHistory;
   final VoidCallback? onShare;
@@ -275,7 +369,8 @@ class _LookCard extends StatelessWidget {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    isSaved ? 'Сохранённый образ' : 'Новый образ',
+                    savedName ??
+                        (isSaved ? 'Сохранённый образ' : 'Новый образ'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),

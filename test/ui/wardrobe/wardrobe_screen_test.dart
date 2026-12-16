@@ -25,10 +25,10 @@ WardrobeItem buildItem({
   );
 }
 
-Widget wrap(WardrobeRepository repository) {
+Widget wrap(WardrobeRepository repository, {Future<String?> Function()? photoPicker}) {
   return MaterialApp(
     theme: AppTheme.light(),
-    home: WardrobeScreen(repository: repository),
+    home: WardrobeScreen(repository: repository, photoPicker: photoPicker),
   );
 }
 
@@ -163,10 +163,14 @@ void main() {
       (tester) async {
     final repository = InMemoryWardrobeRepository();
 
-    await tester.pumpWidget(wrap(repository));
+    await tester.pumpWidget(
+      wrap(repository, photoPicker: () async => '/photos/item.jpg'),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('wardrobe-add-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -181,6 +185,7 @@ void main() {
     expect(saved.single.name, 'Джинсы');
     expect(saved.single.category, ItemCategory.top);
     expect(saved.single.colors, <String>['#1C1B1A']);
+    expect(saved.single.photoPath, '/photos/item.jpg');
 
     expect(find.byKey(const Key('add-item-name')), findsNothing);
     expect(find.byKey(const Key('wardrobe-list')), findsOneWidget);

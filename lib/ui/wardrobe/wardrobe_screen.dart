@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'add_item_sheet.dart';
 import 'category_labels.dart';
 import 'photo_picker.dart';
+import 'photo_preview.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 
@@ -20,6 +21,7 @@ class WardrobeScreen extends StatefulWidget {
     required this.repository,
     this.recognition,
     this.photoPicker,
+    this.cameraPicker,
   });
 
   final WardrobeRepository repository;
@@ -30,6 +32,9 @@ class WardrobeScreen extends StatefulWidget {
   /// Photo source used for photos; defaults to the system gallery picker.
   final PhotoPicker? photoPicker;
 
+  /// Camera source used for taking photos; defaults to the system camera.
+  final PhotoPicker? cameraPicker;
+
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
 }
@@ -39,6 +44,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       widget.recognition ?? StubRecognitionService();
   late final PhotoPicker _photoPicker =
       widget.photoPicker ?? pickPhotoFromGallery;
+  late final PhotoPicker _cameraPicker =
+      widget.cameraPicker ?? pickPhotoFromCamera;
 
   List<WardrobeItem>? _items;
   Object? _error;
@@ -84,12 +91,81 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       builder: (_) => AddItemSheet(
         recognition: _recognition,
         photoPicker: _photoPicker,
+        cameraPicker: _cameraPicker,
       ),
     );
     if (item == null) {
       return;
     }
-    await widget.repository.save(item);
+    await _saveItem(item);
+  }
+
+  Future<void> _openEditItem(WardrobeItem item) async {
+    final updated = await showModalBottomSheet<WardrobeItem>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AddItemSheet(
+        initialItem: item,
+        recognition: _recognition,
+        photoPicker: _photoPicker,
+        cameraPicker: _cameraPicker,
+      ),
+    );
+    if (updated == null) {
+      return;
+    }
+    await _saveItem(updated);
+  }
+
+  Future<void> _saveItem(WardrobeItem item) async {
+    try {
+      await widget.repository.save(item);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось сохранить вещь');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    await _load();
+  }
+
+  Future<void> _confirmDelete(WardrobeItem item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить вещь?'),
+        content: Text('«${item.name}» будет удалена из гардероба.'),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('wardrobe-delete-cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            key: const Key('wardrobe-delete-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    try {
+      await widget.repository.delete(item.id);
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось удалить вещь');
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -104,11 +180,22 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     setState(() => _recognizingOutfit = true);
 
     try {
-      final path = await _photoPicker();
-      if (path == null) {
+      final String? path;
+      final RecognitionResult result;
+      try {
+        path = await _photoPicker();
+        if (path == null) {
+          return;
+        }
+        result = await _recognition.recognizeOutfit(path);
+      } catch (_) {
+        if (!mounted) {
+          return;
+        }
+        _showMessage('Не удалось распознать образ');
         return;
       }
-      final result = await _recognition.recognizeOutfit(path);
+
       final now = DateTime.now();
       final items = <WardrobeItem>[
         for (var index = 0; index < result.items.length; index++)
@@ -120,8 +207,20 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
             fallbackName: 'Вещь ${index + 1}',
           ),
       ];
-      for (final item in items) {
-        await widget.repository.save(item);
+      try {
+        for (final item in items) {
+          await widget.repository.save(item);
+        }
+      } catch (_) {
+        if (!mounted) {
+          return;
+        }
+        await _load();
+        if (!mounted) {
+          return;
+        }
+        _showMessage('Не удалось сохранить вещи');
+        return;
       }
       if (!mounted) {
         return;
@@ -131,11 +230,6 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         return;
       }
       _showMessage('Добавлено ${items.length} вещей');
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-      _showMessage('Не удалось распознать образ');
     } finally {
       if (mounted) {
         setState(() => _recognizingOutfit = false);
@@ -188,11 +282,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
               ),
             )
           else
-            TextButton.icon(
+            IconButton(
               key: const Key('wardrobe-add-outfit-photo'),
               onPressed: _addOutfitFromPhoto,
+              tooltip: 'Добавить образ по фото',
               icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Добавить образ по фото'),
             ),
         ],
       ),
@@ -229,15 +323,28 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       ),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) => _WardrobeItemCard(item: items[index]),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return _WardrobeItemCard(
+          item: item,
+          onEdit: () => _openEditItem(item),
+          onDelete: () => _confirmDelete(item),
+        );
+      },
     );
   }
 }
 
 class _WardrobeItemCard extends StatelessWidget {
-  const _WardrobeItemCard({required this.item});
+  const _WardrobeItemCard({
+    required this.item,
+    required this.onEdit,
+    required this.onDelete,
+  });
 
   final WardrobeItem item;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -246,28 +353,101 @@ class _WardrobeItemCard extends StatelessWidget {
       key: Key('wardrobe-item-${item.id}'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(item.name, style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              itemCategoryLabel(item.category),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textMuted,
+            if (item.photoPath != null) ...<Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+                child: SizedBox(
+                  width: 72,
+                  height: 72,
+                  child: PhotoPreview(
+                    key: Key('wardrobe-photo-${item.id}'),
+                    path: item.photoPath!,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(item.name, style: theme.textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    itemCategoryLabel(item.category),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    children: <Widget>[
+                      _TagChip(label: patternLabel(item.pattern)),
+                      _TagChip(label: formalityLabel(item.formality)),
+                      for (final season in item.seasons)
+                        _TagChip(label: seasonLabel(season)),
+                      for (final tag in item.tags) _TagChip(label: tag),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: item.colors
+                        .map((color) => _ColorChip(hex: color))
+                        .toList(),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: item.colors
-                  .map((color) => _ColorChip(hex: color))
-                  .toList(),
+            Column(
+              children: <Widget>[
+                IconButton(
+                  key: Key('wardrobe-edit-${item.id}'),
+                  onPressed: onEdit,
+                  tooltip: 'Редактировать вещь',
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  key: Key('wardrobe-delete-${item.id}'),
+                  onPressed: onDelete,
+                  tooltip: 'Удалить вещь',
+                  color: AppColors.danger,
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TagChip extends StatelessWidget {
+  const _TagChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Text(label, style: theme.textTheme.labelSmall),
     );
   }
 }

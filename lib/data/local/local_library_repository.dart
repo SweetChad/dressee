@@ -4,6 +4,7 @@ import 'package:dressee/data/library/library.dart';
 import 'package:dressee/domain/models/models.dart';
 
 import 'local_storage.dart';
+import 'local_write_queue.dart';
 
 /// A [LibraryRepository] that keeps favorites and history in [LocalStorage].
 ///
@@ -21,63 +22,77 @@ class LocalLibraryRepository implements LibraryRepository {
   final LocalStorage storage;
 
   @override
-  Future<List<Outfit>> getFavorites() async {
-    final data = await _load();
-    final sorted = data.favorites.values.toList()
-      ..sort((a, b) {
-        final byDate = a.createdAt.compareTo(b.createdAt);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
-      });
-    return List<Outfit>.unmodifiable(sorted);
+  Future<List<Outfit>> getFavorites() {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      final sorted = data.favorites.values.toList()
+        ..sort((a, b) {
+          final byDate = a.createdAt.compareTo(b.createdAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
+      return List<Outfit>.unmodifiable(sorted);
+    });
   }
 
   @override
-  Future<bool> isFavorite(String outfitId) async {
-    return (await _load()).favorites.containsKey(outfitId);
+  Future<bool> isFavorite(String outfitId) {
+    return runLocalWrite(storage, storageKey, () async {
+      return (await _load()).favorites.containsKey(outfitId);
+    });
   }
 
   @override
-  Future<void> addFavorite(Outfit outfit) async {
-    final data = await _load();
-    data.favorites[outfit.id] = outfit;
-    await _persist(data);
+  Future<void> addFavorite(Outfit outfit) {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      data.favorites[outfit.id] = outfit;
+      await _persist(data);
+    });
   }
 
   @override
-  Future<void> removeFavorite(String outfitId) async {
-    final data = await _load();
-    if (data.favorites.remove(outfitId) == null) {
-      return;
-    }
-    await _persist(data);
+  Future<void> removeFavorite(String outfitId) {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      if (data.favorites.remove(outfitId) == null) {
+        return;
+      }
+      await _persist(data);
+    });
   }
 
   @override
-  Future<List<HistoryEntry>> getHistory() async {
-    final data = await _load();
-    final sorted = data.history.values.toList()
-      ..sort((a, b) {
-        final byDate = b.shownAt.compareTo(a.shownAt);
-        return byDate != 0 ? byDate : a.outfit.id.compareTo(b.outfit.id);
-      });
-    return List<HistoryEntry>.unmodifiable(sorted);
+  Future<List<HistoryEntry>> getHistory() {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      final sorted = data.history.values.toList()
+        ..sort((a, b) {
+          final byDate = b.shownAt.compareTo(a.shownAt);
+          return byDate != 0 ? byDate : a.outfit.id.compareTo(b.outfit.id);
+        });
+      return List<HistoryEntry>.unmodifiable(sorted);
+    });
   }
 
   @override
-  Future<void> addToHistory(Outfit outfit, DateTime shownAt) async {
-    final data = await _load();
-    data.history[outfit.id] = HistoryEntry(outfit: outfit, shownAt: shownAt);
-    await _persist(data);
+  Future<void> addToHistory(Outfit outfit, DateTime shownAt) {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      data.history[outfit.id] = HistoryEntry(outfit: outfit, shownAt: shownAt);
+      await _persist(data);
+    });
   }
 
   @override
-  Future<void> clearHistory() async {
-    final data = await _load();
-    if (data.history.isEmpty) {
-      return;
-    }
-    data.history.clear();
-    await _persist(data);
+  Future<void> clearHistory() {
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      if (data.history.isEmpty) {
+        return;
+      }
+      data.history.clear();
+      await _persist(data);
+    });
   }
 
   Future<_LibraryData> _load() async {
