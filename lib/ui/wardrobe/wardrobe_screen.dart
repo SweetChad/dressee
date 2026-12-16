@@ -1,28 +1,49 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/services/recognition/recognition_result.dart';
+import 'package:dressee/services/recognition/recognition_service.dart';
+import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
 import 'category_labels.dart';
+import 'photo_picker.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 
-/// Catalogue screen listing wardrobe items and offering manual creation.
+/// Catalogue screen listing wardrobe items and offering photo/manual creation.
 class WardrobeScreen extends StatefulWidget {
-  const WardrobeScreen({super.key, required this.repository});
+  const WardrobeScreen({
+    super.key,
+    required this.repository,
+    this.recognition,
+    this.photoPicker,
+  });
 
   final WardrobeRepository repository;
+
+  /// Recognition service used for photos; defaults to a stub offline model.
+  final RecognitionService? recognition;
+
+  /// Photo source used for photos; defaults to the system gallery picker.
+  final PhotoPicker? photoPicker;
 
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
 }
 
 class _WardrobeScreenState extends State<WardrobeScreen> {
+  late final RecognitionService _recognition =
+      widget.recognition ?? StubRecognitionService();
+  late final PhotoPicker _photoPicker =
+      widget.photoPicker ?? pickPhotoFromGallery;
+
   List<WardrobeItem>? _items;
   Object? _error;
   bool _loading = true;
+  bool _recognizingOutfit = false;
 
   @override
   void initState() {
@@ -60,7 +81,10 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => const AddItemSheet(),
+      builder: (_) => AddItemSheet(
+        recognition: _recognition,
+        photoPicker: _photoPicker,
+      ),
     );
     if (item == null) {
       return;
@@ -72,10 +96,106 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     await _load();
   }
 
+  /// Adds every garment recognized in a single outfit photo.
+  Future<void> _addOutfitFromPhoto() async {
+    if (_recognizingOutfit) {
+      return;
+    }
+    setState(() => _recognizingOutfit = true);
+
+    try {
+      final path = await _photoPicker();
+      if (path == null) {
+        return;
+      }
+      final result = await _recognition.recognizeOutfit(path);
+      final now = DateTime.now();
+      final items = <WardrobeItem>[
+        for (var index = 0; index < result.items.length; index++)
+          _buildPhotoItem(
+            recognized: result.items[index],
+            id: 'photo-${now.microsecondsSinceEpoch}-$index',
+            photoPath: path,
+            createdAt: now,
+            fallbackName: 'Вещь ${index + 1}',
+          ),
+      ];
+      for (final item in items) {
+        await widget.repository.save(item);
+      }
+      if (!mounted) {
+        return;
+      }
+      await _load();
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Добавлено ${items.length} вещей');
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось распознать образ');
+    } finally {
+      if (mounted) {
+        setState(() => _recognizingOutfit = false);
+      }
+    }
+  }
+
+  WardrobeItem _buildPhotoItem({
+    required RecognizedItem recognized,
+    required String id,
+    required String photoPath,
+    required DateTime createdAt,
+    required String fallbackName,
+  }) {
+    final suggested = recognized.suggestedName?.trim() ?? '';
+    return WardrobeItem(
+      id: id,
+      name: suggested.isEmpty ? fallbackName : suggested,
+      category: recognized.category,
+      colors: recognized.colors,
+      seasons: Season.values.toSet(),
+      formality: Formality.casual,
+      pattern: recognized.pattern,
+      photoPath: photoPath,
+      createdAt: createdAt,
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Гардероб')),
+      appBar: AppBar(
+        title: const Text('Гардероб'),
+        actions: <Widget>[
+          if (_recognizingOutfit)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+              child: Center(
+                child: SizedBox(
+                  width: AppSpacing.lg,
+                  height: AppSpacing.lg,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            TextButton.icon(
+              key: const Key('wardrobe-add-outfit-photo'),
+              onPressed: _addOutfitFromPhoto,
+              icon: const Icon(Icons.photo_camera_outlined),
+              label: const Text('Добавить образ по фото'),
+            ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         key: const Key('wardrobe-add-button'),
         onPressed: _openAddItem,
