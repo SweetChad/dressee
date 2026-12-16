@@ -86,7 +86,7 @@ class _RootShellState extends State<_RootShell> {
         library: widget.library,
         shareService: StubShareService(),
       ),
-      ProfileScreen(library: widget.library),
+      ProfileScreen(library: widget.library, outfits: widget.outfits),
     ];
   }
 

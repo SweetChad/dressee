@@ -7,24 +7,33 @@ import 'package:material_ui/material_ui.dart';
 
 import 'category_labels.dart';
 import 'photo_picker.dart';
+import 'photo_preview.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 
-/// Bottom-sheet form for adding a wardrobe item by hand or by photo.
+/// Bottom-sheet form for adding or editing a wardrobe item by hand or by photo.
 ///
 /// Pops a [WardrobeItem] when saved, or `null` when cancelled.
 class AddItemSheet extends StatefulWidget {
   const AddItemSheet({
     super.key,
+    this.initialItem,
     this.recognition,
     this.photoPicker,
+    this.cameraPicker,
   });
+
+  /// Existing item to edit; `null` creates a new item.
+  final WardrobeItem? initialItem;
 
   /// Recognition service used by «Заполнить по фото».
   final RecognitionService? recognition;
 
-  /// Photo source used by «Заполнить по фото».
+  /// Gallery photo source used by «Заполнить по фото».
   final PhotoPicker? photoPicker;
+
+  /// Camera photo source used by the camera action.
+  final PhotoPicker? cameraPicker;
 
   @override
   State<AddItemSheet> createState() => _AddItemSheetState();
@@ -35,6 +44,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
   final TextEditingController _colorController = TextEditingController(
     text: '#1C1B1A',
   );
+  final TextEditingController _tagsController = TextEditingController();
   final GlobalKey<FormFieldState<ItemCategory>> _categoryFieldKey =
       GlobalKey<FormFieldState<ItemCategory>>();
   final GlobalKey<FormFieldState<Pattern>> _patternFieldKey =
@@ -44,33 +54,62 @@ class _AddItemSheetState extends State<AddItemSheet> {
       widget.recognition ?? StubRecognitionService();
   late final PhotoPicker _photoPicker =
       widget.photoPicker ?? pickPhotoFromGallery;
+  late final PhotoPicker _cameraPicker =
+      widget.cameraPicker ?? pickPhotoFromCamera;
 
   ItemCategory _category = ItemCategory.top;
   Pattern _pattern = Pattern.solid;
+  Formality _formality = Formality.casual;
+  Set<Season> _seasons = Season.values.toSet();
   String? _photoPath;
   String? _nameError;
   String? _colorError;
+  String? _photoError;
   String? _recognitionError;
   bool _recognizing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.initialItem;
+    if (item != null) {
+      _nameController.text = item.name;
+      _colorController.text = item.colors.join(', ');
+      _tagsController.text = item.tags.join(', ');
+      _category = item.category;
+      _pattern = item.pattern;
+      _formality = item.formality;
+      _seasons = item.seasons.toSet();
+      _photoPath = item.photoPath;
+    }
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
     _colorController.dispose();
+    _tagsController.dispose();
     super.dispose();
   }
 
-  Future<void> _fillFromPhoto() async {
+  Future<void> _pickAndRecognize(PhotoPicker picker) async {
     setState(() {
       _recognizing = true;
       _recognitionError = null;
+      _photoError = null;
     });
 
     try {
-      final path = await _photoPicker();
+      final path = await picker();
       if (path == null) {
         return;
       }
+      if (!mounted) {
+        return;
+      }
+      // Keep the picked photo even if recognition fails, so the user can
+      // still save the item manually.
+      setState(() => _photoPath = path);
       final result = await _recognition.recognizeItem(path);
       final primary = result.primary;
       if (primary == null) {
@@ -80,12 +119,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
         return;
       }
       setState(() {
-        _photoPath = path;
-        _nameController.text = primary.suggestedName?.trim() ?? '';
-        _colorController.text = primary.colors.first;
+        final suggestedName = primary.suggestedName?.trim() ?? '';
+        if (suggestedName.isNotEmpty) {
+          _nameController.text = suggestedName;
+          _nameError = null;
+        }
+        _colorController.text = primary.colors.join(', ');
         _category = primary.category;
         _pattern = primary.pattern;
-        _nameError = null;
         _colorError = null;
       });
       _categoryFieldKey.currentState?.didChange(primary.category);
@@ -104,36 +145,63 @@ class _AddItemSheetState extends State<AddItemSheet> {
     }
   }
 
+  List<String>? _parseColors(String raw) {
+    final parts = raw
+        .split(',')
+        .map((color) => color.trim())
+        .where((color) => color.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) {
+      return null;
+    }
+    for (final color in parts) {
+      if (!_hexColorPattern.hasMatch(color)) {
+        return null;
+      }
+    }
+    return parts;
+  }
+
+  List<String> _parseTags(String raw) {
+    return raw
+        .split(',')
+        .map((tag) => tag.trim())
+        .where((tag) => tag.isNotEmpty)
+        .toList(growable: false);
+  }
+
   void _save() {
     final name = _nameController.text.trim();
-    final color = _colorController.text.trim();
+    final colors = _parseColors(_colorController.text);
 
     final nameError = name.isEmpty ? 'Укажите название' : null;
-    final colorError = _hexColorPattern.hasMatch(color)
-        ? null
-        : 'Формат: #RRGGBB';
+    final colorError = colors == null ? 'Формат: #RRGGBB' : null;
+    final photoError = _photoPath == null ? 'Добавьте фото' : null;
 
-    if (nameError != null || colorError != null) {
+    if (nameError != null || colorError != null || photoError != null) {
       setState(() {
         _nameError = nameError;
         _colorError = colorError;
+        _photoError = photoError;
       });
       return;
     }
 
     final now = DateTime.now();
+    final existing = widget.initialItem;
     final WardrobeItem item;
     try {
       item = WardrobeItem(
-        id: 'item-${now.microsecondsSinceEpoch}',
+        id: existing?.id ?? 'item-${now.microsecondsSinceEpoch}',
         name: name,
         category: _category,
-        colors: <String>[color],
-        seasons: Season.values.toSet(),
-        formality: Formality.casual,
+        colors: colors!,
+        seasons: _seasons,
+        formality: _formality,
         pattern: _pattern,
         photoPath: _photoPath,
-        createdAt: now,
+        createdAt: existing?.createdAt ?? now,
+        tags: _parseTags(_tagsController.text),
       );
     } on ArgumentError {
       setState(() => _colorError = 'Формат: #RRGGBB');
@@ -143,144 +211,287 @@ class _AddItemSheetState extends State<AddItemSheet> {
     Navigator.of(context).pop(item);
   }
 
+  void _toggleSeason(Season season) {
+    setState(() {
+      if (_seasons.contains(season)) {
+        _seasons.remove(season);
+      } else {
+        _seasons.add(season);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isEditing = widget.initialItem != null;
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.9,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Text('Новая вещь', style: theme.textTheme.headlineSmall),
-              const SizedBox(height: AppSpacing.lg),
-              OutlinedButton.icon(
-                key: const Key('add-item-photo'),
-                onPressed: _recognizing ? null : _fillFromPhoto,
-                icon: _recognizing
-                    ? const SizedBox(
-                        width: AppSpacing.lg,
-                        height: AppSpacing.lg,
-                        child: CircularProgressIndicator(
-                          key: Key('add-item-photo-loading'),
-                          strokeWidth: 2,
-                        ),
-                      )
-                    : const Icon(Icons.photo_camera_outlined),
-                label: Text(
-                  _recognizing ? 'Распознаём…' : 'Заполнить по фото',
-                ),
-              ),
-              if (_recognitionError != null) ...<Widget>[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  _recognitionError!,
-                  key: const Key('add-item-photo-error'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: AppColors.danger,
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.xl,
+                    AppSpacing.md,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                key: const Key('add-item-name'),
-                controller: _nameController,
-                textInputAction: TextInputAction.next,
-                decoration: InputDecoration(
-                  labelText: 'Название',
-                  hintText: 'Например, белая рубашка',
-                  errorText: _nameError,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              KeyedSubtree(
-                key: const Key('add-item-category'),
-                child: DropdownButtonFormField<ItemCategory>(
-                  key: _categoryFieldKey,
-                  initialValue: _category,
-                  decoration: const InputDecoration(labelText: 'Категория'),
-                  items: ItemCategory.values
-                      .map(
-                        (category) => DropdownMenuItem<ItemCategory>(
-                          value: category,
-                          child: Text(itemCategoryLabel(category)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Text(
+                        isEditing ? 'Редактировать вещь' : 'Новая вещь',
+                        style: theme.textTheme.headlineSmall,
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      if (_photoPath != null) ...<Widget>[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.radiusMd,
+                          ),
+                          child: SizedBox(
+                            height: 140,
+                            child: PhotoPreview(
+                              key: const Key('add-item-photo-preview'),
+                              path: _photoPath!,
+                            ),
+                          ),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _category = value);
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              TextField(
-                key: const Key('add-item-color'),
-                controller: _colorController,
-                decoration: InputDecoration(
-                  labelText: 'Цвет',
-                  hintText: '#RRGGBB',
-                  errorText: _colorError,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              KeyedSubtree(
-                key: const Key('add-item-pattern'),
-                child: DropdownButtonFormField<Pattern>(
-                  key: _patternFieldKey,
-                  initialValue: _pattern,
-                  decoration: const InputDecoration(labelText: 'Узор'),
-                  items: Pattern.values
-                      .map(
-                        (pattern) => DropdownMenuItem<Pattern>(
-                          value: pattern,
-                          child: Text(patternLabel(pattern)),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              key: const Key('add-item-photo'),
+                              onPressed: _recognizing
+                                  ? null
+                                  : () => _pickAndRecognize(_photoPicker),
+                              icon: _recognizing
+                                  ? const SizedBox(
+                                      width: AppSpacing.lg,
+                                      height: AppSpacing.lg,
+                                      child: CircularProgressIndicator(
+                                        key: Key('add-item-photo-loading'),
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.photo_camera_outlined),
+                              label: Text(
+                                _recognizing
+                                    ? 'Распознаём…'
+                                    : 'Заполнить по фото',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          IconButton.outlined(
+                            key: const Key('add-item-camera'),
+                            onPressed: _recognizing
+                                ? null
+                                : () => _pickAndRecognize(_cameraPicker),
+                            tooltip: 'Сделать фото',
+                            icon: const Icon(Icons.camera_alt_outlined),
+                          ),
+                        ],
+                      ),
+                      if (_photoError != null) ...<Widget>[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          _photoError!,
+                          key: const Key('add-item-photo-required'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.danger,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
-                      )
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) {
-                      setState(() => _pattern = value);
-                    }
-                  },
+                      ],
+                      if (_recognitionError != null) ...<Widget>[
+                        const SizedBox(height: AppSpacing.sm),
+                        Text(
+                          _recognitionError!,
+                          key: const Key('add-item-photo-error'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.danger,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Фото сохранено — заполните поля вручную.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.lg),
+                      TextField(
+                        key: const Key('add-item-name'),
+                        controller: _nameController,
+                        textInputAction: TextInputAction.next,
+                        decoration: InputDecoration(
+                          labelText: 'Название',
+                          hintText: 'Например, белая рубашка',
+                          errorText: _nameError,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      KeyedSubtree(
+                        key: const Key('add-item-category'),
+                        child: DropdownButtonFormField<ItemCategory>(
+                          key: _categoryFieldKey,
+                          initialValue: _category,
+                          decoration: const InputDecoration(
+                            labelText: 'Категория',
+                          ),
+                          items: ItemCategory.values
+                              .map(
+                                (category) =>
+                                    DropdownMenuItem<ItemCategory>(
+                                      value: category,
+                                      child: Text(itemCategoryLabel(category)),
+                                    ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _category = value);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      TextField(
+                        key: const Key('add-item-color'),
+                        controller: _colorController,
+                        decoration: InputDecoration(
+                          labelText: 'Цвета',
+                          hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
+                          errorText: _colorError,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      KeyedSubtree(
+                        key: const Key('add-item-pattern'),
+                        child: DropdownButtonFormField<Pattern>(
+                          key: _patternFieldKey,
+                          initialValue: _pattern,
+                          decoration: const InputDecoration(labelText: 'Узор'),
+                          items: Pattern.values
+                              .map(
+                                (pattern) => DropdownMenuItem<Pattern>(
+                                  value: pattern,
+                                  child: Text(patternLabel(pattern)),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _pattern = value);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      KeyedSubtree(
+                        key: const Key('add-item-formality'),
+                        child: DropdownButtonFormField<Formality>(
+                          initialValue: _formality,
+                          decoration: const InputDecoration(
+                            labelText: 'Формальность',
+                          ),
+                          items: Formality.values
+                              .map(
+                                (formality) =>
+                                    DropdownMenuItem<Formality>(
+                                      value: formality,
+                                      child: Text(formalityLabel(formality)),
+                                    ),
+                              )
+                              .toList(),
+                          onChanged: (value) {
+                            if (value != null) {
+                              setState(() => _formality = value);
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text('Сезоны', style: theme.textTheme.labelLarge),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: <Widget>[
+                          for (final season in Season.values)
+                            FilterChip(
+                              key: Key('add-item-season-${season.name}'),
+                              label: Text(seasonLabel(season)),
+                              selected: _seasons.contains(season),
+                              onSelected: (_) => _toggleSeason(season),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      TextField(
+                        key: const Key('add-item-tags'),
+                        controller: _tagsController,
+                        decoration: const InputDecoration(
+                          labelText: 'Теги',
+                          hintText: 'через запятую',
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        'Заполните поля по фото или введите вручную — любое '
+                        'предложение можно изменить.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.textMuted,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      key: const Key('add-item-cancel'),
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Отмена'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.sm,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: OutlinedButton(
+                        key: const Key('add-item-cancel'),
+                        onPressed: () => Navigator.of(context).pop(),
+                        child: const Text('Отмена'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: ElevatedButton(
-                      key: const Key('add-item-save'),
-                      onPressed: _save,
-                      child: const Text('Сохранить'),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: ElevatedButton(
+                        key: const Key('add-item-save'),
+                        onPressed: _save,
+                        child: const Text('Сохранить'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Заполните поля по фото или введите вручную — любое '
-                'предложение можно изменить.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: AppColors.textMuted,
+                  ],
                 ),
-                textAlign: TextAlign.center,
               ),
             ],
           ),

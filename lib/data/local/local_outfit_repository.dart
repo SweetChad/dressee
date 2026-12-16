@@ -4,6 +4,7 @@ import 'package:dressee/domain/models/models.dart';
 
 import '../repositories/outfit_repository.dart';
 import 'local_storage.dart';
+import 'local_write_queue.dart';
 
 /// An [OutfitRepository] that keeps a JSON array of outfits in [LocalStorage].
 ///
@@ -18,46 +19,56 @@ class LocalOutfitRepository implements OutfitRepository {
   final LocalStorage storage;
 
   @override
-  Future<List<Outfit>> getAll() async {
-    final outfits = await _load();
-    final sorted = outfits.values.toList()
-      ..sort((a, b) {
-        final byDate = a.createdAt.compareTo(b.createdAt);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
-      });
-    return List<Outfit>.unmodifiable(sorted);
+  Future<List<Outfit>> getAll() {
+    return runLocalWrite(storage, storageKey, () async {
+      final outfits = await _load();
+      final sorted = outfits.values.toList()
+        ..sort((a, b) {
+          final byDate = a.createdAt.compareTo(b.createdAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
+      return List<Outfit>.unmodifiable(sorted);
+    });
   }
 
   @override
-  Future<Outfit?> getById(String id) async {
-    return (await _load())[id];
+  Future<Outfit?> getById(String id) {
+    return runLocalWrite(storage, storageKey, () async {
+      return (await _load())[id];
+    });
   }
 
   @override
-  Future<void> save(Outfit outfit) async {
-    final outfits = await _load();
-    outfits[outfit.id] = outfit;
-    await _persist(outfits);
+  Future<void> save(Outfit outfit) {
+    return runLocalWrite(storage, storageKey, () async {
+      final outfits = await _load();
+      outfits[outfit.id] = outfit;
+      await _persist(outfits);
+    });
   }
 
   @override
-  Future<void> delete(String id) async {
-    final outfits = await _load();
-    if (outfits.remove(id) == null) {
-      return;
-    }
-    await _persist(outfits);
+  Future<void> delete(String id) {
+    return runLocalWrite(storage, storageKey, () async {
+      final outfits = await _load();
+      if (outfits.remove(id) == null) {
+        return;
+      }
+      await _persist(outfits);
+    });
   }
 
   @override
-  Future<void> markShown(String id, DateTime shownAt) async {
-    final outfits = await _load();
-    final outfit = outfits[id];
-    if (outfit == null) {
-      throw StateError('Outfit with id "$id" was not found');
-    }
-    outfits[id] = outfit.copyWith(lastShownAt: shownAt);
-    await _persist(outfits);
+  Future<void> markShown(String id, DateTime shownAt) {
+    return runLocalWrite(storage, storageKey, () async {
+      final outfits = await _load();
+      final outfit = outfits[id];
+      if (outfit == null) {
+        throw StateError('Outfit with id "$id" was not found');
+      }
+      outfits[id] = outfit.copyWith(lastShownAt: shownAt);
+      await _persist(outfits);
+    });
   }
 
   Future<Map<String, Outfit>> _load() async {

@@ -4,6 +4,7 @@ import 'package:dressee/domain/models/models.dart';
 
 import '../repositories/wardrobe_repository.dart';
 import 'local_storage.dart';
+import 'local_write_queue.dart';
 
 /// A [WardrobeRepository] that keeps a JSON array of items in [LocalStorage].
 ///
@@ -18,35 +19,43 @@ class LocalWardrobeRepository implements WardrobeRepository {
   final LocalStorage storage;
 
   @override
-  Future<List<WardrobeItem>> getAll() async {
-    final items = await _load();
-    final sorted = items.values.toList()
-      ..sort((a, b) {
-        final byDate = a.createdAt.compareTo(b.createdAt);
-        return byDate != 0 ? byDate : a.id.compareTo(b.id);
-      });
-    return List<WardrobeItem>.unmodifiable(sorted);
+  Future<List<WardrobeItem>> getAll() {
+    return runLocalWrite(storage, storageKey, () async {
+      final items = await _load();
+      final sorted = items.values.toList()
+        ..sort((a, b) {
+          final byDate = a.createdAt.compareTo(b.createdAt);
+          return byDate != 0 ? byDate : a.id.compareTo(b.id);
+        });
+      return List<WardrobeItem>.unmodifiable(sorted);
+    });
   }
 
   @override
-  Future<WardrobeItem?> getById(String id) async {
-    return (await _load())[id];
+  Future<WardrobeItem?> getById(String id) {
+    return runLocalWrite(storage, storageKey, () async {
+      return (await _load())[id];
+    });
   }
 
   @override
-  Future<void> save(WardrobeItem item) async {
-    final items = await _load();
-    items[item.id] = item;
-    await _persist(items);
+  Future<void> save(WardrobeItem item) {
+    return runLocalWrite(storage, storageKey, () async {
+      final items = await _load();
+      items[item.id] = item;
+      await _persist(items);
+    });
   }
 
   @override
-  Future<void> delete(String id) async {
-    final items = await _load();
-    if (items.remove(id) == null) {
-      return;
-    }
-    await _persist(items);
+  Future<void> delete(String id) {
+    return runLocalWrite(storage, storageKey, () async {
+      final items = await _load();
+      if (items.remove(id) == null) {
+        return;
+      }
+      await _persist(items);
+    });
   }
 
   Future<Map<String, WardrobeItem>> _load() async {
