@@ -6,7 +6,7 @@
 
 ## Текущий статус
 
-- T1–T22 завершены; 335 тестов, `flutter analyze` без ошибок.
+- T1–T23 завершены; 353 теста, `flutter analyze` без ошибок.
 - Приложение собрано: вкладки «Гардероб»/«Образы»/«Профиль», добавление вещи
   по фото (галерея или камера) с обязательными фото и цветом, каталог с
   редактированием/удалением по подтверждению, ручное сохранение образа
@@ -16,9 +16,13 @@
   перезапуска (Android — файл в documents, Web — `localStorage`).
 - T22: выбранные фото копируются в `documents/dressee/photos` на IO-платформах;
   в Web фото инлайнятся как `data:`-URL, поэтому переживают перезапуск в рамках
-  квоты `localStorage`. Синхронизация (п. 10 DoD) по-прежнему не подключена.
-- T17/T21/T22: `flutter build apk --debug` и `flutter build web` успешны.
-- Остались ручные пункты DoD, F10 и подключение синхронизации к UI/бэкенду.
+  квоты `localStorage`.
+- T23: шеринг подключён к платформе: Android — системный `Intent.ACTION_SEND`
+  через MethodChannel, Web — Web Share API с fallback на копирование в
+  буфер обмена; ошибки не роняют приложение. Синхронизация (п. 10 DoD)
+  по-прежнему не подключена.
+- T17/T21/T22/T23: `flutter build apk --debug` и `flutter build web` успешны.
+- Остались ручные пункты DoD и подключение синхронизации к UI/бэкенду.
 
 ## Сделано
 
@@ -220,14 +224,34 @@
 - Проверка: все 335 тестов, `analyze` без ошибок, `build web` и
   `build apk --debug` успешны.
 
+### 2026-12-16 — T23: реальный шеринг (F10)
+- `PlatformShareService`: пытается нативный шеринг, при `false`/исключении
+  копирует текст (с добавленной ссылкой, если она не в тексте) в буфер обмена,
+  возвращает `copied`, а при отказе буфера — `failed` без исключений; пустые
+  title/text отклоняются `ArgumentError` как в стабе.
+- Android: `AndroidShareService` → `MethodChannel('dressee/share')`; в
+  `MainActivity.kt` открывается системный chooser с `Intent.ACTION_SEND`
+  (`text/plain`, `EXTRA_SUBJECT`/`EXTRA_TEXT`), при `ActivityNotFoundException`
+  возвращается `false` для fallback.
+- Web: `platform_share_service_web.dart` через `dart:js_interop` вызывает
+  `navigator.share` (если есть), иначе/при ошибке — копирование через Flutter
+  `Clipboard`; на платформах без реализации — stub с fallback в `failed`.
+- `main.dart` использует `createPlatformShareService()` вместо `StubShareService`.
+- Тесты: `test/services/share/platform_share_service_test.dart` (compose +
+  fallback/ошибки/валидация), `android_share_service_test.dart` (MethodChannel,
+  исключения, отсутствие плагина), `test/ui/looks/share_fallback_test.dart`
+  (UI SnackBar при fallback и полной недоступности).
+- Ветка `feature/t23-real-sharing`.
+- Проверка: все 353 теста, `analyze` без ошибок, `build web` и
+  `build apk --debug` успешны.
+
 ## Следующий шаг
 
 - Ручной чек-лист DoD на устройстве/в браузере: установка APK, 10 минут работы,
-  ≥10 вещей по фото, ≥1 образ целиком, перезапуск, Safari.
+  ≥10 вещей по фото, ≥1 образ целиком, перезапуск, системный «Поделиться» на
+  Android, Web Share/копирование ссылки, Safari.
 - Пункт 10 DoD (синхронизация между Android и браузером) не закрыт: сервис есть,
   но UI и реальный бэкенд не подключены; делать отдельной задачей.
-- F10 требует решения по реализации шеринга (MethodChannel/Clipboard или новая
-  зависимость `share_plus`).
 
 ## Принятые решения
 
@@ -258,7 +282,8 @@
 - История хранит одну запись на образ (повторный показ заменяет дату); даты
   форматируются вручную без `intl`.
 - Шеринг: сервис возвращает `ShareResult`, при ошибке — `failed`, без исключений;
-  платформенное подключение позже.
+  `PlatformShareService` делает fallback в буфер обмена, Android — MethodChannel
+  + `Intent.ACTION_SEND`, Web — Web Share API/Clipboard.
 - Референсы: поддержка вложенных и плоских ответов, битые элементы пропускаются,
   ошибка API => пустой список; UI просто скрывает блок.
 - Локально: ключи `dressee.wardrobe.v1` / `dressee.outfits.v1`, повреждённый JSON
