@@ -15,3 +15,15 @@ const Map<ItemCategory, String> itemCategoryLabels = <ItemCategory, String>{
 
 String itemCategoryLabel(ItemCategory category) =>
     itemCategoryLabels[category] ?? category.name;
+
+/// Russian labels for [Pattern] used across the wardrobe UI.
+const Map<Pattern, String> patternLabels = <Pattern, String>{
+  Pattern.solid: 'Однотонный',
+  Pattern.striped: 'Полоска',
+  Pattern.checkered: 'Клетка',
+  Pattern.floral: 'Цветочный',
+  Pattern.graphic: 'Графика',
+  Pattern.other: 'Другой',
+};
+
+String patternLabel(Pattern pattern) => patternLabels[pattern] ?? pattern.name;
