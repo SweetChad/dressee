@@ -2,6 +2,7 @@ import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
 import 'package:dressee/services/share/outfit_share_payload.dart';
@@ -25,6 +26,7 @@ class LooksScreen extends StatefulWidget {
     this.shareService,
     this.photoPicker,
     this.photoStorage,
+    this.preferences,
   });
 
   final RecommendationService recommendationService;
@@ -34,6 +36,7 @@ class LooksScreen extends StatefulWidget {
   final ShareService? shareService;
   final PhotoPicker? photoPicker;
   final PhotoStorage? photoStorage;
+  final PreferenceRepository? preferences;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -44,6 +47,7 @@ class _LooksScreenState extends State<LooksScreen> {
   List<Recommendation>? _recommendations;
   Map<String, String> _itemNames = const <String, String>{};
   Map<String, String> _outfitNames = const <String, String>{};
+  Map<String, OutfitVerdict> _verdicts = const <String, OutfitVerdict>{};
   Object? _error;
   bool _loading = true;
 
@@ -66,6 +70,19 @@ class _LooksScreenState extends State<LooksScreen> {
       final items = await widget.wardrobe.getAll();
       final savedOutfits = await widget.recommendationService.outfits
           .getAll();
+      var verdicts = const <String, OutfitVerdict>{};
+      final preferences = widget.preferences;
+      if (preferences != null) {
+        try {
+          final feedback = await preferences.getAll();
+          verdicts = <String, OutfitVerdict>{
+            for (final entry in feedback)
+              entry.combinationKey: entry.verdict,
+          };
+        } catch (_) {
+          verdicts = const <String, OutfitVerdict>{};
+        }
+      }
       if (!mounted) {
         return;
       }
@@ -77,6 +94,7 @@ class _LooksScreenState extends State<LooksScreen> {
         _outfitNames = <String, String>{
           for (final outfit in savedOutfits) outfit.id: outfit.name,
         };
+        _verdicts = verdicts;
         _loading = false;
       });
       await _markShown(recommendations);
@@ -252,6 +270,43 @@ class _LooksScreenState extends State<LooksScreen> {
     );
   }
 
+  Future<void> _setVerdict(
+    Recommendation recommendation,
+    OutfitVerdict verdict,
+  ) async {
+    final preferences = widget.preferences;
+    if (preferences == null) {
+      return;
+    }
+    try {
+      await preferences.save(
+        OutfitFeedback(
+          itemIds: recommendation.itemIds,
+          verdict: verdict,
+          updatedAt: DateTime.now(),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось сохранить оценку');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    await _load();
+    if (!mounted) {
+      return;
+    }
+    _showMessage(
+      verdict == OutfitVerdict.like
+          ? 'Учтём: образ нравится'
+          : 'Учтём: образ не нравится',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -314,11 +369,20 @@ class _LooksScreenState extends State<LooksScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         final recommendation = recommendations[index];
+        final verdict = _verdicts[combinationKeyFor(recommendation.itemIds)];
         return _LookCard(
           index: index,
           recommendation: recommendation,
           itemNames: _itemNames,
           savedName: _outfitNames[recommendation.outfitId],
+          isLiked: verdict == OutfitVerdict.like,
+          isDisliked: verdict == OutfitVerdict.dislike,
+          onLike: widget.preferences == null
+              ? null
+              : () => _setVerdict(recommendation, OutfitVerdict.like),
+          onDislike: widget.preferences == null
+              ? null
+              : () => _setVerdict(recommendation, OutfitVerdict.dislike),
           onFavorite: widget.library == null
               ? null
               : () => _addFavorite(recommendation),
@@ -340,6 +404,10 @@ class _LookCard extends StatelessWidget {
     required this.recommendation,
     required this.itemNames,
     this.savedName,
+    this.isLiked = false,
+    this.isDisliked = false,
+    this.onLike,
+    this.onDislike,
     this.onFavorite,
     this.onHistory,
     this.onShare,
@@ -349,6 +417,10 @@ class _LookCard extends StatelessWidget {
   final Recommendation recommendation;
   final Map<String, String> itemNames;
   final String? savedName;
+  final bool isLiked;
+  final bool isDisliked;
+  final VoidCallback? onLike;
+  final VoidCallback? onDislike;
   final VoidCallback? onFavorite;
   final VoidCallback? onHistory;
   final VoidCallback? onShare;
@@ -456,13 +528,41 @@ class _LookCard extends StatelessWidget {
                   ),
                 ),
             ],
-            if (onFavorite != null || onHistory != null || onShare != null)
+            if (onLike != null ||
+                onDislike != null ||
+                onFavorite != null ||
+                onHistory != null ||
+                onShare != null)
               ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
                   spacing: AppSpacing.sm,
                   runSpacing: AppSpacing.sm,
                   children: <Widget>[
+                    if (onLike != null)
+                      TextButton.icon(
+                        key: Key('looks-like-$index'),
+                        onPressed: onLike,
+                        icon: Icon(
+                          isLiked
+                              ? Icons.thumb_up
+                              : Icons.thumb_up_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Нравится'),
+                      ),
+                    if (onDislike != null)
+                      TextButton.icon(
+                        key: Key('looks-dislike-$index'),
+                        onPressed: onDislike,
+                        icon: Icon(
+                          isDisliked
+                              ? Icons.thumb_down
+                              : Icons.thumb_down_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Не нравится'),
+                      ),
                     if (onFavorite != null)
                       TextButton(
                         key: Key('looks-favorite-$index'),
