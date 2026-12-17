@@ -12,6 +12,68 @@ const Set<String> _neutralColors = {
   '#000080',
 };
 
+String _seasonLabel(Season season) {
+  switch (season) {
+    case Season.winter:
+      return 'зима';
+    case Season.spring:
+      return 'весна';
+    case Season.summer:
+      return 'лето';
+    case Season.autumn:
+      return 'осень';
+  }
+}
+
+String _weatherLabel(Weather weather) {
+  switch (weather) {
+    case Weather.sunny:
+      return 'солнечно';
+    case Weather.cloudy:
+      return 'облачно';
+    case Weather.rain:
+      return 'дождь';
+    case Weather.snow:
+      return 'снег';
+    case Weather.hot:
+      return 'жарко';
+    case Weather.cold:
+      return 'холодно';
+  }
+}
+
+String _formalityLabel(Formality formality) {
+  switch (formality) {
+    case Formality.sport:
+      return 'спортивный';
+    case Formality.casual:
+      return 'повседневный';
+    case Formality.smartCasual:
+      return 'смарт-кэжуал';
+    case Formality.business:
+      return 'деловой';
+    case Formality.formal:
+      return 'формальный';
+  }
+}
+
+String occasionLabel(Occasion occasion) {
+  switch (occasion) {
+    case Occasion.everyday:
+      return 'Повседневный';
+    case Occasion.work:
+      return 'Работа';
+    case Occasion.date:
+      return 'Свидание';
+    case Occasion.sport:
+      return 'Спорт';
+    case Occasion.evening:
+      return 'Вечерний выход';
+    case Occasion.travel:
+      return 'Поездка';
+  }
+}
+
 /// Requires (a top and a bottom) or a dress, plus shoes.
 class CompletenessRule implements StyleRule {
   const CompletenessRule();
@@ -28,10 +90,10 @@ class CompletenessRule implements StyleRule {
 
     final missing = <String>[];
     if (!hasDress && !(hasTop && hasBottom)) {
-      missing.add('a top and bottom, or a dress');
+      missing.add('верх и низ или платье');
     }
     if (!hasShoes) {
-      missing.add('shoes');
+      missing.add('обувь');
     }
 
     if (missing.isEmpty) {
@@ -40,7 +102,7 @@ class CompletenessRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.error,
-      message: 'Outfit is incomplete: missing ${missing.join(' and ')}.',
+      message: 'Образ неполный: не хватает ${missing.join(' и ')}.',
     );
   }
 }
@@ -75,9 +137,9 @@ class FormalityRule implements StyleRule {
       ruleId: id,
       severity: RuleSeverity.error,
       message:
-          'Formality levels differ too much: items range from '
-          '${Formality.values[lowest].name} to '
-          '${Formality.values[highest].name}.',
+          'Слишком разный уровень формальности: от '
+          '«${_formalityLabel(Formality.values[lowest])}» до '
+          '«${_formalityLabel(Formality.values[highest])}».',
     );
   }
 }
@@ -101,8 +163,8 @@ class PatternRule implements StyleRule {
       ruleId: id,
       severity: RuleSeverity.warning,
       message:
-          'Too many patterns (${patterned.length}). Keep at most one '
-          'patterned item.',
+          'Слишком много узоров (${patterned.length}). Оставьте не больше '
+          'одного узорчатого элемента.',
     );
   }
 }
@@ -132,8 +194,8 @@ class ColorRule implements StyleRule {
       ruleId: id,
       severity: RuleSeverity.warning,
       message:
-          'Too many accent colors (${accents.length}). Use at most two '
-          'non-neutral colors.',
+          'Слишком много акцентных цветов (${accents.length}). Используйте '
+          'не больше двух цветов, кроме нейтральных.',
     );
   }
 }
@@ -158,7 +220,7 @@ class SeasonRule implements StyleRule {
       ruleId: id,
       severity: RuleSeverity.warning,
       message:
-          'Some items are not suited for ${context.season.name}: '
+          'Некоторые вещи не подходят для сезона «${_seasonLabel(context.season)}»: '
           '${offenders.join(', ')}.',
     );
   }
@@ -186,7 +248,8 @@ class WeatherRule implements StyleRule {
             ruleId: id,
             severity: RuleSeverity.warning,
             message:
-                '${context.weather.name} weather requires an outerwear item.',
+                'Для погоды «${_weatherLabel(context.weather)}» нужна верхняя '
+                'одежда.',
           );
         }
       case Weather.hot:
@@ -194,7 +257,7 @@ class WeatherRule implements StyleRule {
           return RuleViolation(
             ruleId: id,
             severity: RuleSeverity.warning,
-            message: 'Too warm for outerwear on a hot day.',
+            message: 'Жарко для верхней одежды.',
           );
         }
       case Weather.sunny:
@@ -203,4 +266,68 @@ class WeatherRule implements StyleRule {
     }
     return null;
   }
+}
+
+/// Checks that item formality fits the chosen occasion.
+///
+/// It is not part of the default style rules; the recommendation engine adds
+/// it explicitly so saved outfits can still be scored without an occasion.
+class OccasionRule implements StyleRule {
+  const OccasionRule();
+
+  @override
+  String get id => 'occasion';
+
+  @override
+  RuleViolation? evaluate(List<WardrobeItem> items, OutfitContext context) {
+    final allowed = _allowedFormality[context.occasion]!;
+    final offenders = items
+        .where((item) => !allowed.contains(item.formality))
+        .toList(growable: false);
+    if (offenders.isEmpty) {
+      return null;
+    }
+    final details = offenders
+        .map(
+          (item) => '${item.name} (${_formalityLabel(item.formality)})',
+        )
+        .join(', ');
+    return RuleViolation(
+      ruleId: id,
+      severity: RuleSeverity.warning,
+      message:
+          'Не подходит для повода «${occasionLabel(context.occasion)}»: '
+          '$details.',
+    );
+  }
+
+  static const Map<Occasion, Set<Formality>> _allowedFormality = {
+    Occasion.everyday: {
+      Formality.sport,
+      Formality.casual,
+      Formality.smartCasual,
+    },
+    Occasion.work: {
+      Formality.smartCasual,
+      Formality.business,
+      Formality.formal,
+    },
+    Occasion.date: {
+      Formality.casual,
+      Formality.smartCasual,
+      Formality.business,
+      Formality.formal,
+    },
+    Occasion.sport: {Formality.sport},
+    Occasion.evening: {
+      Formality.smartCasual,
+      Formality.business,
+      Formality.formal,
+    },
+    Occasion.travel: {
+      Formality.sport,
+      Formality.casual,
+      Formality.smartCasual,
+    },
+  };
 }

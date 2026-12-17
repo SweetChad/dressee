@@ -19,6 +19,7 @@ Future<void> main() async {
       outfits: LocalOutfitRepository(storage: storage),
       library: LocalLibraryRepository(storage: storage),
       photoStorage: photoStorage,
+      preferences: LocalPreferenceRepository(storage: storage),
     ),
   );
 }
@@ -31,15 +32,18 @@ class DresseeApp extends StatelessWidget {
     OutfitRepository? outfits,
     LibraryRepository? library,
     PhotoStorage? photoStorage,
+    PreferenceRepository? preferences,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
-       photoStorage = photoStorage ?? const PassthroughPhotoStorage();
+       photoStorage = photoStorage ?? const PassthroughPhotoStorage(),
+       preferences = preferences ?? InMemoryPreferenceRepository();
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
   final LibraryRepository library;
   final PhotoStorage photoStorage;
+  final PreferenceRepository preferences;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +56,7 @@ class DresseeApp extends StatelessWidget {
         outfits: outfits,
         library: library,
         photoStorage: photoStorage,
+        preferences: preferences,
       ),
     );
   }
@@ -63,12 +68,14 @@ class _RootShell extends StatefulWidget {
     required this.outfits,
     required this.library,
     required this.photoStorage,
+    required this.preferences,
   });
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
   final LibraryRepository library;
   final PhotoStorage photoStorage;
+  final PreferenceRepository preferences;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -85,6 +92,7 @@ class _RootShellState extends State<_RootShell> {
     _recommendations = RecommendationService(
       wardrobe: widget.wardrobe,
       outfits: widget.outfits,
+      preferences: widget.preferences,
     );
     _pages = [
       WardrobeScreen(
@@ -97,6 +105,7 @@ class _RootShellState extends State<_RootShell> {
         library: widget.library,
         shareService: createPlatformShareService(),
         photoStorage: widget.photoStorage,
+        preferences: widget.preferences,
       ),
       ProfileScreen(library: widget.library, outfits: widget.outfits),
     ];

@@ -20,6 +20,9 @@ enum Weather { sunny, cloudy, rain, snow, hot, cold }
 /// Parts of the day used when reasoning about an outfit.
 enum DayPart { morning, day, evening, night }
 
+/// The occasion an outfit is picked for.
+enum Occasion { everyday, work, date, sport, evening, travel }
+
 /// Formality level of a clothing item or outfit.
 enum Formality { sport, casual, smartCasual, business, formal }
 

@@ -86,6 +86,21 @@ class _ContextSelectorState extends State<ContextSelector> {
                 ),
             ],
           ),
+          const SizedBox(height: AppSpacing.xl),
+          _buildSection(
+            context,
+            title: 'Повод',
+            chips: [
+              for (final occasion in Occasion.values)
+                _buildChip(
+                  context,
+                  key: Key('occasion-${occasion.name}'),
+                  label: _occasionLabel(occasion),
+                  selected: _context.occasion == occasion,
+                  onTap: () => _update(_context.copyWith(occasion: occasion)),
+                ),
+            ],
+          ),
           if (widget.onConfirmed != null) ...[
             const SizedBox(height: AppSpacing.xl),
             ElevatedButton(
@@ -191,6 +206,23 @@ class _ContextSelectorState extends State<ContextSelector> {
         return 'Вечер';
       case DayPart.night:
         return 'Ночь';
+    }
+  }
+
+  static String _occasionLabel(Occasion occasion) {
+    switch (occasion) {
+      case Occasion.everyday:
+        return 'Повседневный';
+      case Occasion.work:
+        return 'Работа';
+      case Occasion.date:
+        return 'Свидание';
+      case Occasion.sport:
+        return 'Спорт';
+      case Occasion.evening:
+        return 'Вечерний выход';
+      case Occasion.travel:
+        return 'Поездка';
     }
   }
 }
