@@ -10,21 +10,24 @@ import 'category_labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
+final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
+
 /// One editable row inside [BatchAddSheet].
 class _BatchDraft {
   _BatchDraft({
     required this.photoPath,
     required this.name,
+    required this.color,
     required this.category,
-    required this.colors,
     required this.pattern,
   });
 
   final String photoPath;
   final TextEditingController name;
+  final TextEditingController color;
   ItemCategory category;
-  final List<String> colors;
-  final Pattern pattern;
+  Pattern pattern;
+  bool expanded = false;
 }
 
 /// Bottom sheet that adds several wardrobe items from a multi-photo selection.
@@ -56,6 +59,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
   void dispose() {
     for (final draft in _drafts) {
       draft.name.dispose();
+      draft.color.dispose();
     }
     super.dispose();
   }
@@ -88,6 +92,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         final draft = await _buildDraft(sourcePath, _drafts.length + 1);
         if (!mounted) {
           draft.name.dispose();
+          draft.color.dispose();
           return;
         }
         setState(() => _drafts.add(draft));
@@ -118,13 +123,14 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     }
 
     final suggested = recognized?.suggestedName?.trim() ?? '';
+    final colors = recognized?.colors ?? const <String>['#1C1B1A'];
     return _BatchDraft(
       photoPath: photoPath,
       name: TextEditingController(
         text: suggested.isEmpty ? 'Вещь $position' : suggested,
       ),
+      color: TextEditingController(text: colors.join(', ')),
       category: recognized?.category ?? ItemCategory.top,
-      colors: recognized?.colors ?? const <String>['#1C1B1A'],
       pattern: recognized?.pattern ?? Pattern.solid,
     );
   }
@@ -132,7 +138,25 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
   void _removeDraft(int index) {
     final draft = _drafts.removeAt(index);
     draft.name.dispose();
+    draft.color.dispose();
     setState(() => _error = null);
+  }
+
+  List<String>? _parseColors(String raw) {
+    final parts = raw
+        .split(',')
+        .map((color) => color.trim())
+        .where((color) => color.isNotEmpty)
+        .toList(growable: false);
+    if (parts.isEmpty) {
+      return null;
+    }
+    for (final color in parts) {
+      if (!_hexColorPattern.hasMatch(color)) {
+        return null;
+      }
+    }
+    return parts;
   }
 
   void _save() {
@@ -146,6 +170,15 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         return;
       }
     }
+    final colors = <List<String>>[];
+    for (final draft in _drafts) {
+      final parsed = _parseColors(draft.color.text);
+      if (parsed == null) {
+        setState(() => _error = 'Формат: #RRGGBB');
+        return;
+      }
+      colors.add(parsed);
+    }
 
     final now = DateTime.now();
     final items = <WardrobeItem>[
@@ -154,7 +187,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
           id: 'batch-${now.microsecondsSinceEpoch}-$index',
           name: _drafts[index].name.text.trim(),
           category: _drafts[index].category,
-          colors: _drafts[index].colors,
+          colors: colors[index],
           seasons: Season.values.toSet(),
           formality: Formality.casual,
           pattern: _drafts[index].pattern,
@@ -187,7 +220,10 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('Быстрое добавление', style: theme.textTheme.headlineSmall),
+                  Text(
+                    'Быстрое добавление',
+                    style: theme.textTheme.headlineSmall,
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Выберите несколько фото — поля можно поправить перед '
@@ -235,9 +271,15 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                           index: index,
                           draft: _drafts[index],
                           onRemove: () => _removeDraft(index),
+                          onToggleDetails: () => setState(
+                            () => _drafts[index].expanded =
+                                !_drafts[index].expanded,
+                          ),
                           onCategoryChanged: (category) => setState(
                             () => _drafts[index].category = category,
                           ),
+                          onPatternChanged: (pattern) =>
+                              setState(() => _drafts[index].pattern = pattern),
                         ),
                       ),
                   ],
@@ -283,13 +325,17 @@ class _BatchDraftCard extends StatelessWidget {
     required this.index,
     required this.draft,
     required this.onRemove,
+    required this.onToggleDetails,
     required this.onCategoryChanged,
+    required this.onPatternChanged,
   });
 
   final int index;
   final _BatchDraft draft;
   final VoidCallback onRemove;
+  final VoidCallback onToggleDetails;
   final ValueChanged<ItemCategory> onCategoryChanged;
+  final ValueChanged<Pattern> onPatternChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -340,14 +386,57 @@ class _BatchDraftCard extends StatelessWidget {
                       }
                     },
                   ),
+                  if (draft.expanded) ...<Widget>[
+                    const SizedBox(height: AppSpacing.sm),
+                    TextField(
+                      key: Key('batch-color-$index'),
+                      controller: draft.color,
+                      decoration: const InputDecoration(
+                        labelText: 'Цвета',
+                        hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    DropdownButtonFormField<Pattern>(
+                      key: Key('batch-pattern-$index'),
+                      initialValue: draft.pattern,
+                      decoration: const InputDecoration(labelText: 'Узор'),
+                      items: Pattern.values
+                          .map(
+                            (pattern) => DropdownMenuItem<Pattern>(
+                              value: pattern,
+                              child: Text(patternLabel(pattern)),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (value) {
+                        if (value != null) {
+                          onPatternChanged(value);
+                        }
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
-            IconButton(
-              key: Key('batch-remove-$index'),
-              onPressed: onRemove,
-              tooltip: 'Убрать',
-              icon: const Icon(Icons.close),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                IconButton(
+                  key: Key('batch-remove-$index'),
+                  onPressed: onRemove,
+                  tooltip: 'Убрать',
+                  icon: const Icon(Icons.close),
+                ),
+                IconButton(
+                  key: Key('batch-details-$index'),
+                  onPressed: onToggleDetails,
+                  tooltip: draft.expanded
+                      ? 'Скрыть цвет и узор'
+                      : 'Цвет и узор',
+                  icon: const Icon(Icons.tune),
+                ),
+              ],
             ),
           ],
         ),

@@ -2,6 +2,8 @@ import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/local.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/services/recognition/local_recognition_service.dart';
+import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/share/platform_share_service.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
 import 'package:dressee/ui/profile/profile_screen.dart';
@@ -21,6 +23,7 @@ Future<void> main() async {
       photoStorage: photoStorage,
       preferences: LocalPreferenceRepository(storage: storage),
       backupService: BackupService(storage: storage),
+      recognition: LocalRecognitionService(),
     ),
   );
 }
@@ -35,6 +38,7 @@ class DresseeApp extends StatelessWidget {
     PhotoStorage? photoStorage,
     PreferenceRepository? preferences,
     BackupService? backupService,
+    this.recognition,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
@@ -49,6 +53,7 @@ class DresseeApp extends StatelessWidget {
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
   final BackupService backupService;
+  final RecognitionService? recognition;
 
   @override
   Widget build(BuildContext context) {
@@ -63,6 +68,7 @@ class DresseeApp extends StatelessWidget {
         photoStorage: photoStorage,
         preferences: preferences,
         backupService: backupService,
+        recognition: recognition,
       ),
     );
   }
@@ -76,6 +82,7 @@ class _RootShell extends StatefulWidget {
     required this.photoStorage,
     required this.preferences,
     required this.backupService,
+    required this.recognition,
   });
 
   final WardrobeRepository wardrobe;
@@ -84,6 +91,7 @@ class _RootShell extends StatefulWidget {
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
   final BackupService backupService;
+  final RecognitionService? recognition;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -106,6 +114,7 @@ class _RootShellState extends State<_RootShell> {
       WardrobeScreen(
         repository: widget.wardrobe,
         photoStorage: widget.photoStorage,
+        recognition: widget.recognition,
       ),
       LooksScreen(
         recommendationService: _recommendations,
