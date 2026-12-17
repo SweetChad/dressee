@@ -333,22 +333,41 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     if (items.isEmpty) {
       return const _EmptyState();
     }
-    return ListView.separated(
-      key: const Key('wardrobe-list'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xxl * 2,
-      ),
-      itemCount: items.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _WardrobeItemCard(
-          item: item,
-          onEdit: () => _openEditItem(item),
-          onDelete: () => _confirmDelete(item),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const horizontalPadding = AppSpacing.lg * 2;
+        const spacing = AppSpacing.md;
+        const minCardWidth = 320.0;
+        const maxColumns = 4;
+        final available = constraints.maxWidth - horizontalPadding;
+        final columns = ((available + spacing) / (minCardWidth + spacing))
+            .floor()
+            .clamp(1, maxColumns)
+            .toInt();
+        final cardWidth = (available - spacing * (columns - 1)) / columns;
+        return SingleChildScrollView(
+          key: const Key('wardrobe-list'),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xxl * 2,
+          ),
+          child: Wrap(
+            spacing: spacing,
+            runSpacing: spacing,
+            children: <Widget>[
+              for (final item in items)
+                SizedBox(
+                  width: cardWidth,
+                  child: _WardrobeItemCard(
+                    item: item,
+                    onEdit: () => _openEditItem(item),
+                    onDelete: () => _confirmDelete(item),
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
