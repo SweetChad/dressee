@@ -1,5 +1,7 @@
 import 'package:dressee/data/library/library.dart';
+import 'package:dressee/data/local/backup_service.dart';
 import 'package:dressee/data/repositories/outfit_repository.dart';
+import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -8,16 +10,26 @@ import 'package:material_ui/material_ui.dart';
 
 /// Profile screen showing the user's saved outfits, favorites and history.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.library, this.outfits});
+  const ProfileScreen({
+    super.key,
+    required this.library,
+    this.outfits,
+    this.backupService,
+    this.backupFiles,
+  });
 
   final LibraryRepository library;
   final OutfitRepository? outfits;
+  final BackupService? backupService;
+  final BackupFileService? backupFiles;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  late final BackupFileService _backupFiles =
+      widget.backupFiles ?? createBackupFileService();
   List<Outfit>? _favorites;
   List<HistoryEntry>? _history;
   List<Outfit>? _outfits;
@@ -77,6 +89,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await _load();
   }
 
+  Future<void> _exportBackup() async {
+    try {
+      final contents = await widget.backupService!.exportJson();
+      final saved = await _backupFiles.exportBackup(contents);
+      if (!mounted) return;
+      _showBackupMessage(
+        saved ? 'Резервная копия сохранена' : 'Не удалось сохранить файл',
+      );
+    } catch (_) {
+      if (mounted) _showBackupMessage('Не удалось создать резервную копию');
+    }
+  }
+
+  Future<void> _importBackup() async {
+    try {
+      final contents = await _backupFiles.importBackup();
+      if (!mounted || contents == null) return;
+      widget.backupService!.validateJson(contents);
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Заменить локальные данные?'),
+          content: const Text(
+            'Импорт заменит гардероб, образы, избранное, историю и оценки. '
+            'Текущие данные будут перезаписаны.',
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              key: const Key('backup-import-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Заменить'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      final result = await widget.backupService!.importJson(contents);
+      if (!mounted) return;
+      _showBackupMessage(
+        'Импортировано: ${result.wardrobeCount} вещей, '
+        '${result.outfitCount} образов',
+      );
+      await _load();
+    } on FormatException catch (error) {
+      if (mounted) {
+        _showBackupMessage(error.message.toString());
+      }
+    } catch (_) {
+      if (mounted) {
+        _showBackupMessage('Не удалось импортировать резервную копию');
+      }
+    }
+  }
+
+  void _showBackupMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
@@ -99,6 +175,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Профиль'),
+          actions: widget.backupService == null
+              ? null
+              : <Widget>[
+                  PopupMenuButton<String>(
+                    key: const Key('backup-menu'),
+                    tooltip: 'Резервная копия',
+                    icon: const Icon(Icons.backup_outlined),
+                    onSelected: (action) {
+                      if (action == 'export') _exportBackup();
+                      if (action == 'import') _importBackup();
+                    },
+                    itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                      PopupMenuItem<String>(
+                        key: Key('backup-export'),
+                        value: 'export',
+                        child: Text('Сохранить резервную копию'),
+                      ),
+                      PopupMenuItem<String>(
+                        key: Key('backup-import'),
+                        value: 'import',
+                        child: Text('Восстановить из файла'),
+                      ),
+                    ],
+                  ),
+                ],
           bottom: TabBar(
             tabs: <Widget>[
               const Tab(text: 'Избранное'),
@@ -392,7 +493,10 @@ class _ErrorState extends StatelessWidget {
               color: AppColors.danger,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Не удалось загрузить профиль', style: theme.textTheme.titleMedium),
+            Text(
+              'Не удалось загрузить профиль',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Проверьте подключение и попробуйте ещё раз.',

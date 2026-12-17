@@ -1,0 +1,448 @@
+import 'dart:convert';
+
+import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/recommendation/outfit_feedback.dart';
+
+import '../library/library.dart';
+import 'local_storage.dart';
+import 'local_write_queue.dart';
+import 'backup_photo_codec.dart';
+
+export 'backup_photo_codec.dart';
+
+/// Storage keys used by the local repositories and backup archive.
+abstract final class LocalBackupKeys {
+  static const wardrobe = 'dressee.wardrobe.v1';
+  static const outfits = 'dressee.outfits.v1';
+  static const library = 'dressee.library.v1';
+  static const preferences = 'dressee.preferences.v1';
+
+  static const all = <String>[wardrobe, outfits, library, preferences];
+}
+
+/// Platform specific encoding/restoration of photo references.
+abstract interface class PhotoBackupCodec {
+  /// Returns a self-contained data URL, or null if the photo cannot be read.
+  Future<String?> encode(String path);
+
+  /// Persists an embedded photo and returns its new local reference.
+  Future<String> restore(String embedded, String oldPath);
+}
+
+/// A codec for tests and platforms where photo bytes cannot be accessed.
+class PassthroughPhotoBackupCodec implements PhotoBackupCodec {
+  const PassthroughPhotoBackupCodec();
+
+  @override
+  Future<String?> encode(String path) async => null;
+
+  @override
+  Future<String> restore(String embedded, String oldPath) async => oldPath;
+}
+
+/// Counts in an import result, used by the UI for a clear success message.
+class BackupImportResult {
+  const BackupImportResult({
+    required this.wardrobeCount,
+    required this.outfitCount,
+    required this.favoriteCount,
+    required this.historyCount,
+    required this.preferenceCount,
+  });
+
+  final int wardrobeCount;
+  final int outfitCount;
+  final int favoriteCount;
+  final int historyCount;
+  final int preferenceCount;
+}
+
+/// Exports and replaces the app's complete local dataset as versioned JSON.
+class BackupService {
+  BackupService({required this.storage, PhotoBackupCodec? photos})
+    : photos = photos ?? createPlatformBackupPhotoCodec();
+
+  static const String formatName = 'dressee-backup';
+  static const int currentVersion = 1;
+
+  final LocalStorage storage;
+  final PhotoBackupCodec photos;
+
+  Future<String> exportJson() async {
+    final raw = <String, String?>{
+      for (final key in LocalBackupKeys.all) key: await storage.read(key),
+    };
+    final wardrobe = _decodeList<WardrobeItem>(
+      raw[LocalBackupKeys.wardrobe],
+      WardrobeItem.fromJson,
+    );
+    final outfits = _decodeList<Outfit>(
+      raw[LocalBackupKeys.outfits],
+      Outfit.fromJson,
+    );
+    final library = _decodeLibrary(raw[LocalBackupKeys.library]);
+    final preferences = _decodeList<OutfitFeedback>(
+      raw[LocalBackupKeys.preferences],
+      OutfitFeedback.fromJson,
+    );
+
+    final photosByPath = <String, String>{};
+    final paths = <String>{
+      for (final item in wardrobe)
+        if (_isPhotoPath(item.photoPath)) item.photoPath!,
+      for (final outfit in outfits)
+        if (_isPhotoPath(outfit.photoPath)) outfit.photoPath!,
+      for (final outfit in library.favorites.values)
+        if (_isPhotoPath(outfit.photoPath)) outfit.photoPath!,
+      for (final entry in library.history.values)
+        if (_isPhotoPath(entry.outfit.photoPath)) entry.outfit.photoPath!,
+    };
+    for (final path in paths) {
+      final embedded = await photos.encode(path);
+      if (embedded != null && embedded.startsWith('data:')) {
+        photosByPath[path] = embedded;
+      } else {
+        throw StateError('Не удалось добавить фото в резервную копию: $path');
+      }
+    }
+
+    return const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+      'format': formatName,
+      'version': currentVersion,
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+      'wardrobe': wardrobe
+          .map((item) => _encodePhoto(item.toJson(), photosByPath))
+          .toList(),
+      'outfits': outfits
+          .map((outfit) => _encodePhoto(outfit.toJson(), photosByPath))
+          .toList(),
+      'favorites': library.favorites.values
+          .map((outfit) => _encodePhoto(outfit.toJson(), photosByPath))
+          .toList(),
+      'history': library.history.values
+          .map(
+            (entry) => <String, dynamic>{
+              'outfit': _encodePhoto(entry.outfit.toJson(), photosByPath),
+              'shownAt': entry.shownAt.toIso8601String(),
+            },
+          )
+          .toList(),
+      'preferences': preferences.map((entry) => entry.toJson()).toList(),
+      'photos': photosByPath,
+    });
+  }
+
+  Future<BackupImportResult> importJson(String source) async {
+    final archive = _validate(source);
+    final photoMap = archive.photos;
+    final restoredPhotos = <String, String>{};
+
+    Future<List<Map<String, dynamic>>> restoreRecords(
+      List<Map<String, dynamic>> records,
+    ) async {
+      final restored = <Map<String, dynamic>>[];
+      for (final record in records) {
+        final copy = Map<String, dynamic>.from(record);
+        final path = copy['photoPath'];
+        if (path is String) {
+          final embedded = photoMap[path];
+          if (embedded != null) {
+            var restored = restoredPhotos[path];
+            if (restored == null) {
+              restored = await photos.restore(embedded, path);
+              restoredPhotos[path] = restored;
+            }
+            copy['photoPath'] = restored;
+          }
+        }
+        restored.add(copy);
+      }
+      return restored;
+    }
+
+    final wardrobe = await restoreRecords(archive.wardrobe);
+    final outfits = await restoreRecords(archive.outfits);
+    final favorites = await restoreRecords(archive.favorites);
+    final history = <Map<String, dynamic>>[];
+    for (final entry in archive.history) {
+      final outfit = (await restoreRecords(<Map<String, dynamic>>[
+        Map<String, dynamic>.from(entry['outfit']! as Map),
+      ])).single;
+      history.add(<String, dynamic>{
+        'outfit': outfit,
+        'shownAt': entry['shownAt'],
+      });
+    }
+
+    final changes = <String, String>{
+      LocalBackupKeys.wardrobe: jsonEncode(wardrobe),
+      LocalBackupKeys.outfits: jsonEncode(outfits),
+      LocalBackupKeys.library: jsonEncode(<String, dynamic>{
+        'favorites': favorites,
+        'history': history,
+      }),
+      LocalBackupKeys.preferences: jsonEncode(archive.preferences),
+    };
+
+    Future<void> withKeyLocks(int index, Future<void> Function() action) {
+      if (index == LocalBackupKeys.all.length) return action();
+      return runLocalWrite(storage, LocalBackupKeys.all[index], () async {
+        await withKeyLocks(index + 1, action);
+      });
+    }
+
+    await withKeyLocks(0, () async {
+      final previous = <String, String?>{
+        for (final key in LocalBackupKeys.all) key: await storage.read(key),
+      };
+      final written = <String>[];
+      try {
+        for (final key in LocalBackupKeys.all) {
+          written.add(key);
+          await storage.write(key, changes[key]!);
+        }
+      } catch (_) {
+        for (final key in written.reversed) {
+          final oldValue = previous[key];
+          if (oldValue == null) {
+            await storage.delete(key);
+          } else {
+            await storage.write(key, oldValue);
+          }
+        }
+        rethrow;
+      }
+    });
+
+    return BackupImportResult(
+      wardrobeCount: wardrobe.length,
+      outfitCount: outfits.length,
+      favoriteCount: favorites.length,
+      historyCount: history.length,
+      preferenceCount: archive.preferences.length,
+    );
+  }
+
+  /// Validates an archive without writing to local storage.
+  void validateJson(String source) {
+    _validate(source);
+  }
+
+  _BackupArchive _validate(String source) {
+    try {
+      final decoded = jsonDecode(source);
+      if (decoded is! Map) throw const FormatException('Ожидался объект JSON');
+      final root = Map<String, dynamic>.from(decoded);
+      if (root['format'] != formatName) {
+        throw const FormatException('Это не резервная копия dressee');
+      }
+      if (root['version'] != currentVersion) {
+        throw const FormatException('Версия резервной копии не поддерживается');
+      }
+
+      List<Map<String, dynamic>> mapList(String key) {
+        final value = root[key];
+        if (value is! List) throw FormatException('Поле "$key" повреждено');
+        return value.map((element) {
+          if (element is! Map) {
+            throw FormatException('Запись в "$key" повреждена');
+          }
+          return Map<String, dynamic>.from(element);
+        }).toList();
+      }
+
+      final rawWardrobe = mapList('wardrobe');
+      final rawOutfits = mapList('outfits');
+      final rawFavorites = mapList('favorites');
+      final rawHistory = mapList('history');
+      final preferences = mapList('preferences');
+      final rawPhotos = root['photos'];
+      if (rawPhotos is! Map) {
+        throw const FormatException('Поле "photos" повреждено');
+      }
+      final photos = <String, String>{};
+      for (final entry in rawPhotos.entries) {
+        if (entry.key is! String ||
+            entry.value is! String ||
+            !(entry.value as String).startsWith('data:')) {
+          throw const FormatException('Фото в резервной копии повреждено');
+        }
+        photos[entry.key as String] = entry.value as String;
+      }
+
+      final wardrobe = rawWardrobe
+          .map((record) => _validatePhoto(record, photos))
+          .toList();
+      final outfits = rawOutfits
+          .map((record) => _validatePhoto(record, photos))
+          .toList();
+      final favorites = rawFavorites
+          .map((record) => _validatePhoto(record, photos))
+          .toList();
+      for (final record in wardrobe) {
+        WardrobeItem.fromJson(record);
+      }
+      for (final record in <Map<String, dynamic>>[...outfits, ...favorites]) {
+        Outfit.fromJson(record);
+      }
+      final history = <Map<String, dynamic>>[];
+      for (final entry in rawHistory) {
+        if (entry['outfit'] is! Map ||
+            DateTime.tryParse('${entry['shownAt']}') == null) {
+          throw const FormatException('Запись истории повреждена');
+        }
+        final outfit = _validatePhoto(
+          Map<String, dynamic>.from(entry['outfit'] as Map),
+          photos,
+        );
+        Outfit.fromJson(outfit);
+        history.add(<String, dynamic>{
+          'outfit': outfit,
+          'shownAt': entry['shownAt'],
+        });
+      }
+      for (final record in preferences) {
+        OutfitFeedback.fromJson(record);
+      }
+      return _BackupArchive(
+        wardrobe: wardrobe,
+        outfits: outfits,
+        favorites: favorites,
+        history: history,
+        preferences: preferences,
+        photos: photos,
+      );
+    } on FormatException {
+      rethrow;
+    } catch (error) {
+      throw FormatException('Резервная копия повреждена: $error');
+    }
+  }
+
+  Map<String, dynamic> _validatePhoto(
+    Map<String, dynamic> record,
+    Map<String, String> photos,
+  ) {
+    final copy = Map<String, dynamic>.from(record);
+    final embedded = copy.remove('photoData');
+    final path = copy['photoPath'];
+    if (embedded != null) {
+      if (path is! String ||
+          embedded is! String ||
+          !embedded.startsWith('data:')) {
+        throw const FormatException('Ссылка на фото повреждена');
+      }
+      final registered = photos[path];
+      if (registered != embedded) {
+        throw const FormatException('Фото отсутствует в архиве');
+      }
+    } else if (path case final String value when !value.startsWith('data:')) {
+      throw const FormatException('В архиве отсутствует файл фото');
+    }
+    return copy;
+  }
+
+  Map<String, dynamic> _encodePhoto(
+    Map<String, dynamic> record,
+    Map<String, String> photos,
+  ) {
+    final path = record['photoPath'];
+    final embedded = path is String ? photos[path] : null;
+    return <String, dynamic>{
+      ...record,
+      if (embedded case final String value) 'photoData': value,
+    };
+  }
+
+  bool _isPhotoPath(String? path) =>
+      path != null && path.isNotEmpty && !path.startsWith('data:');
+
+  List<T> _decodeList<T>(
+    String? raw,
+    T Function(Map<String, dynamic>) fromJson,
+  ) {
+    if (raw == null) {
+      return <T>[];
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Локальные данные повреждены');
+    }
+    return decoded.map((element) {
+      if (element is! Map) {
+        throw const FormatException('Локальная запись повреждена');
+      }
+      return fromJson(Map<String, dynamic>.from(element));
+    }).toList();
+  }
+
+  _LibraryData _decodeLibrary(String? raw) {
+    if (raw == null) {
+      return _LibraryData.empty();
+    }
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) {
+      throw const FormatException('Локальная библиотека повреждена');
+    }
+    final data = Map<String, dynamic>.from(decoded);
+    final rawFavorites = data['favorites'];
+    final rawHistory = data['history'];
+    if (rawFavorites is! List || rawHistory is! List) {
+      throw const FormatException('Локальная библиотека повреждена');
+    }
+    final favorites = <String, Outfit>{};
+    for (final value in rawFavorites) {
+      if (value is! Map) {
+        throw const FormatException('Избранное повреждено');
+      }
+      final outfit = Outfit.fromJson(Map<String, dynamic>.from(value));
+      favorites[outfit.id] = outfit;
+    }
+    final history = <String, HistoryEntry>{};
+    for (final value in rawHistory) {
+      if (value is! Map || value['outfit'] is! Map) {
+        throw const FormatException('История повреждена');
+      }
+      final entry = Map<String, dynamic>.from(value);
+      final outfit = Outfit.fromJson(
+        Map<String, dynamic>.from(entry['outfit'] as Map),
+      );
+      final shownAt = DateTime.tryParse('${entry['shownAt']}');
+      if (shownAt == null) {
+        throw const FormatException('Дата истории повреждена');
+      }
+      history[outfit.id] = HistoryEntry(outfit: outfit, shownAt: shownAt);
+    }
+    return _LibraryData(favorites: favorites, history: history);
+  }
+}
+
+class _BackupArchive {
+  const _BackupArchive({
+    required this.wardrobe,
+    required this.outfits,
+    required this.favorites,
+    required this.history,
+    required this.preferences,
+    required this.photos,
+  });
+
+  final List<Map<String, dynamic>> wardrobe;
+  final List<Map<String, dynamic>> outfits;
+  final List<Map<String, dynamic>> favorites;
+  final List<Map<String, dynamic>> history;
+  final List<Map<String, dynamic>> preferences;
+  final Map<String, String> photos;
+}
+
+class _LibraryData {
+  const _LibraryData({required this.favorites, required this.history});
+
+  factory _LibraryData.empty() => _LibraryData(
+    favorites: <String, Outfit>{},
+    history: <String, HistoryEntry>{},
+  );
+
+  final Map<String, Outfit> favorites;
+  final Map<String, HistoryEntry> history;
+}
