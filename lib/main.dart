@@ -20,6 +20,7 @@ Future<void> main() async {
       library: LocalLibraryRepository(storage: storage),
       photoStorage: photoStorage,
       preferences: LocalPreferenceRepository(storage: storage),
+      backupService: BackupService(storage: storage),
     ),
   );
 }
@@ -33,17 +34,21 @@ class DresseeApp extends StatelessWidget {
     LibraryRepository? library,
     PhotoStorage? photoStorage,
     PreferenceRepository? preferences,
+    BackupService? backupService,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
        photoStorage = photoStorage ?? const PassthroughPhotoStorage(),
-       preferences = preferences ?? InMemoryPreferenceRepository();
+       preferences = preferences ?? InMemoryPreferenceRepository(),
+       backupService =
+           backupService ?? BackupService(storage: InMemoryLocalStorage());
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
   final LibraryRepository library;
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
+  final BackupService backupService;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +62,7 @@ class DresseeApp extends StatelessWidget {
         library: library,
         photoStorage: photoStorage,
         preferences: preferences,
+        backupService: backupService,
       ),
     );
   }
@@ -69,6 +75,7 @@ class _RootShell extends StatefulWidget {
     required this.library,
     required this.photoStorage,
     required this.preferences,
+    required this.backupService,
   });
 
   final WardrobeRepository wardrobe;
@@ -76,6 +83,7 @@ class _RootShell extends StatefulWidget {
   final LibraryRepository library;
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
+  final BackupService backupService;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -107,7 +115,11 @@ class _RootShellState extends State<_RootShell> {
         photoStorage: widget.photoStorage,
         preferences: widget.preferences,
       ),
-      ProfileScreen(library: widget.library, outfits: widget.outfits),
+      ProfileScreen(
+        library: widget.library,
+        outfits: widget.outfits,
+        backupService: widget.backupService,
+      ),
     ];
   }
 

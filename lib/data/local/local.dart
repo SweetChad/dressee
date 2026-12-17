@@ -1,4 +1,5 @@
 export 'in_memory_local_storage.dart';
+export 'backup_service.dart';
 export 'local_library_repository.dart';
 export 'local_outfit_repository.dart';
 export 'local_storage.dart';
