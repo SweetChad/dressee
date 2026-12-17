@@ -1,17 +1,53 @@
 # dressee
 
-A new Flutter project.
+Локальный помощник для гардероба и образов на Flutter (Android + Web).
 
-## Getting Started
+Приложение позволяет:
 
-This project is a starting point for a Flutter application.
+- добавлять вещи в гардероб вручную или по фото;
+- хранить фото, категории, цвета, сезоны, формальность и теги;
+- получать 3–5 рекомендаций образов по сезону, погоде и времени дня;
+- сохранять образы, избранное и историю;
+- делиться образом через системный шеринг Android или Web Share/буфер обмена.
 
-A few resources to get you started if this is your first Flutter project:
+Данные хранятся локально, без аккаунта и сервера. Синхронизация между
+устройствами пока не подключена.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Документация
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- [Руководство пользователя](USER_GUIDE.md) — как пользоваться приложением,
+  что уже работает и чего пока нет.
+- [SPEC.md](SPEC.md) — требования и критерии готовности.
+- [PROGRESS.md](PROGRESS.md) — журнал выполненных задач.
+- [PLAN.md](PLAN.md) — план работ.
+
+## Быстрый запуск
+
+```bash
+flutter pub get
+flutter run -d chrome        # Web
+flutter run -d <device-id>   # Android-устройство
+```
+
+Готовые сборки:
+
+```bash
+flutter build web
+flutter build apk --debug
+```
+
+APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+
+## Проверка
+
+```bash
+flutter test
+flutter analyze
+```
+
+## Ограничения MVP
+
+- Распознавание фото — офлайн-заглушка, а не настоящая модель.
+- Рекомендации основаны на правилах, без обучения на действиях пользователя.
+- Синхронизация Android ↔ Web и референсные изображения ещё не подключены.
+- На Web фото хранятся в `localStorage`, поэтому действует квота браузера.
