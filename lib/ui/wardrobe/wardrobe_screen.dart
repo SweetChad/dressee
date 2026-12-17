@@ -9,6 +9,7 @@ import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
+import 'batch_add_sheet.dart';
 import 'category_labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
@@ -23,6 +24,7 @@ class WardrobeScreen extends StatefulWidget {
     this.recognition,
     this.photoPicker,
     this.cameraPicker,
+    this.multiPhotoPicker,
     this.photoStorage,
   });
 
@@ -36,6 +38,9 @@ class WardrobeScreen extends StatefulWidget {
 
   /// Camera source used for taking photos; defaults to the system camera.
   final PhotoPicker? cameraPicker;
+
+  /// Multi-select source used by «Быстрое добавление».
+  final MultiPhotoPicker? multiPhotoPicker;
 
   /// Durable storage for picked photos; defaults to passthrough.
   final PhotoStorage? photoStorage;
@@ -51,6 +56,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       widget.photoPicker ?? pickPhotoFromGallery;
   late final PhotoPicker _cameraPicker =
       widget.cameraPicker ?? pickPhotoFromCamera;
+  late final MultiPhotoPicker _multiPhotoPicker =
+      widget.multiPhotoPicker ?? pickMultiplePhotosFromGallery;
   late final PhotoStorage _photoStorage =
       widget.photoStorage ?? const PassthroughPhotoStorage();
 
@@ -125,6 +132,45 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       return;
     }
     await _saveItem(updated);
+  }
+
+  Future<void> _openBatchAdd() async {
+    final items = await showModalBottomSheet<List<WardrobeItem>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => BatchAddSheet(
+        recognition: _recognition,
+        multiPhotoPicker: _multiPhotoPicker,
+        photoStorage: _photoStorage,
+      ),
+    );
+    if (items == null || items.isEmpty) {
+      return;
+    }
+    try {
+      for (final item in items) {
+        await widget.repository.save(item);
+      }
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      await _load();
+      if (!mounted) {
+        return;
+      }
+      _showMessage('Не удалось сохранить вещи');
+      return;
+    }
+    if (!mounted) {
+      return;
+    }
+    await _load();
+    if (!mounted) {
+      return;
+    }
+    _showMessage('Добавлено ${items.length} вещей');
   }
 
   Future<void> _saveItem(WardrobeItem item) async {
@@ -290,6 +336,12 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       appBar: AppBar(
         title: const Text('Гардероб'),
         actions: <Widget>[
+          IconButton(
+            key: const Key('wardrobe-batch-button'),
+            onPressed: _openBatchAdd,
+            tooltip: 'Быстрое добавление',
+            icon: const Icon(Icons.playlist_add),
+          ),
           if (_recognizingOutfit)
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
