@@ -48,9 +48,19 @@ flutter run -d <device-id>   # Android-устройство
 ```bash
 flutter build web
 flutter build apk --debug
+flutter build apk --release
 ```
 
-APK: `build/app/outputs/flutter-apk/app-debug.apk`.
+APK: `build/app/outputs/flutter-apk/app-debug.apk` и `app-release.apk`.
+
+Release подписывается локальным keystore (`C:\dressee-keys\` + `android/
+key.properties`, в git не попадает). Из-за не-ASCII пути проекта release
+собирается из ASCII-копии:
+
+```bat
+robocopy "C:\Диск D\dressee" C:\dressee /E /XD .git build .dart_tool .gradle
+cd /d C:\dressee && flutter build apk --release
+```
 
 ## Проверка
 

@@ -44,7 +44,8 @@
   overflow быстрого добавления на узких экранах; интерфейс оформлен «под
   жидкое стекло» на Flutter без новых зависимостей.
 - T17/T21/T22/T23/T24: `flutter build apk --debug` и `flutter build web`
-  успешны.
+  успешны; release APK (`0.9.0+1`, подпись `CN=Dressee`) собирается из
+  ASCII-копии `C:\dressee` — см. «Известные особенности».
 - Остались ручные пункты DoD и подключение синхронизации к UI/бэкенду.
 
 ## Сделано
@@ -414,6 +415,26 @@
 - Дальше: 5-мин soak-прогон (случайные тапы/скроллы), коммит по
   подтверждению; ручная установка APK на устройство.
 
+### 2026-12-18 — release-подпись и release APK
+- Ключ: `C:\dressee-keys\dressee-release.jks` (RSA 2048, `CN=Dressee,
+  OU=Beta`, validity 10000 дней) + `android/key.properties` (в gitignore)
+  с паролем; `README.txt` с паролем и SHA-256 рядом с keystore —
+  сохранить в менеджер паролей и сделать бэкап .jks.
+- `android/app/build.gradle.kts`: `signingConfigs.release` читает
+  key.properties; без файла — fallback на debug, чтобы `flutter run
+  --release` работал у других разработчиков.
+- Release-сборка упиралась в ограничения пути: AOT `gen_snapshot` не
+  читает не-ASCII `C:\Диск D` («Unable to read file app.dill»);
+  `subst`-диск ломает Kotlin-инкременталку («different roots» между
+  Pub Cache и проектом); junction канонализируется Gradle обратно в
+  не-ASCII. Решение: robocopy-копия в `C:\dressee` (ASCII), сборка оттуда.
+- Собран `app-release.apk` (48.9 MB), скопирован в
+  `build/app/outputs/flutter-apk/` основного проекта; `apksigner verify
+  --print-certs` → `CN=Dressee, OU=Beta` (не debug-ключ).
+- Проверка: 446 тестов, `analyze` чист, `build/web` пересобран;
+  release-подпись подтверждена apksigner.
+- Дальше: коммит gradle-правки; soak и DoD-смок уже закрыты (см. выше).
+
 ## Следующий шаг
 
 - Ручной чек-лист DoD на устройстве/в браузере: установка APK, 10 минут работы,
@@ -480,6 +501,15 @@
 
 ## Известные особенности
 
+- Release APK собирается из ASCII-копии `C:\dressee` (robocopy с
+  исключениями `.git`/`build`/`.dart_tool`/`.gradle`, см. README):
+  `gen_snapshot` Flutter не читает не-ASCII пути, `subst`-диск ломает
+  Kotlin-инкременталку («different roots»), junction Gradle канонализирует
+  обратно. `C:\dressee` — обычная копия, не рабочее дерево; git-операции
+  только в `C:\Диск D\dressee`.
+- Ключ подписи: `C:\dressee-keys\dressee-release.jks` + `android/
+  key.properties` (gitignore); пароль также в `C:\dressee-keys\README.txt` —
+  хранить в менеджере паролей, без ключа невозможны обновления приложения.
 - Flutter не добавлен в PATH; вызывать `C:\src\flutter\bin\flutter.bat`.
 - Проект лежит в `C:\Диск D\dressee` (не-ASCII путь); Android-сборка требует
   `android.overridePathCheck=true` (уже стоит).
