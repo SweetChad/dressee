@@ -1,9 +1,11 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'category_labels.dart';
@@ -11,6 +13,7 @@ import 'photo_picker.dart';
 import 'photo_preview.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
+const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// Bottom-sheet form for adding or editing a wardrobe item by hand or by photo.
 ///
@@ -139,7 +142,12 @@ class _AddItemSheetState extends State<AddItemSheet> {
         return;
       }
       setState(() {
-        final suggestedName = primary.suggestedName?.trim() ?? '';
+        final suggestedName = _nameSuggester.suggest(
+          category: primary.category,
+          colors: primary.colors,
+          sourcePath: pickedPath,
+          suggestedName: primary.suggestedName,
+        );
         if (suggestedName.isNotEmpty) {
           _nameController.text = suggestedName;
           _nameError = null;
@@ -251,6 +259,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
+        child: GlassSheet(
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.9,
@@ -378,8 +387,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                           ),
                           items: ItemCategory.values
                               .map(
-                                (category) =>
-                                    DropdownMenuItem<ItemCategory>(
+                                  (category) => DropdownMenuItem<ItemCategory>(
                                       value: category,
                                       child: Text(itemCategoryLabel(category)),
                                     ),
@@ -408,7 +416,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         child: DropdownButtonFormField<Pattern>(
                           key: _patternFieldKey,
                           initialValue: _pattern,
-                          decoration: const InputDecoration(labelText: 'Узор'),
+                            decoration: const InputDecoration(
+                              labelText: 'Узор',
+                            ),
                           items: Pattern.values
                               .map(
                                 (pattern) => DropdownMenuItem<Pattern>(
@@ -434,8 +444,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                           ),
                           items: Formality.values
                               .map(
-                                (formality) =>
-                                    DropdownMenuItem<Formality>(
+                                  (formality) => DropdownMenuItem<Formality>(
                                       value: formality,
                                       child: Text(formalityLabel(formality)),
                                     ),
@@ -516,6 +525,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -1,11 +1,13 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
@@ -15,6 +17,7 @@ import 'photo_picker.dart';
 import 'photo_preview.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
+const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// Catalogue screen listing wardrobe items and offering photo/manual creation.
 class WardrobeScreen extends StatefulWidget {
@@ -102,6 +105,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       builder: (_) => AddItemSheet(
         recognition: _recognition,
         photoPicker: _photoPicker,
@@ -120,6 +125,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       builder: (_) => AddItemSheet(
         initialItem: item,
         recognition: _recognition,
@@ -139,6 +146,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       builder: (_) => BatchAddSheet(
         recognition: _recognition,
         multiPhotoPicker: _multiPhotoPicker,
@@ -192,21 +201,36 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   Future<void> _confirmDelete(WardrobeItem item) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Удалить вещь?'),
-        content: Text('«${item.name}» будет удалена из гардероба.'),
-        actions: <Widget>[
-          TextButton(
-            key: const Key('wardrobe-delete-cancel'),
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
-          ),
-          FilledButton(
-            key: const Key('wardrobe-delete-confirm'),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Удалить'),
-          ),
-        ],
+      builder: (dialogContext) => GlassPanel(
+        borderRadius: const BorderRadius.all(
+          Radius.circular(AppSpacing.radiusLg),
+        ),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.xs,
+        ),
+        child: AlertDialog(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          insetPadding: EdgeInsets.zero,
+          title: const Text('Удалить вещь?'),
+          content: Text('«${item.name}» будет удалена из гардероба.'),
+          actions: <Widget>[
+            TextButton(
+              key: const Key('wardrobe-delete-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Отмена'),
+            ),
+            FilledButton(
+              key: const Key('wardrobe-delete-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Удалить'),
+            ),
+          ],
+        ),
       ),
     );
     if (confirmed != true) {
@@ -269,6 +293,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
             recognized: result.items[index],
             id: 'photo-${now.microsecondsSinceEpoch}-$index',
             photoPath: path,
+            sourcePath: pickedPath,
             createdAt: now,
             fallbackName: 'Вещь ${index + 1}',
           ),
@@ -307,10 +332,16 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     required RecognizedItem recognized,
     required String id,
     required String photoPath,
+    required String sourcePath,
     required DateTime createdAt,
     required String fallbackName,
   }) {
-    final suggested = recognized.suggestedName?.trim() ?? '';
+    final suggested = _nameSuggester.suggest(
+      category: recognized.category,
+      colors: recognized.colors,
+      sourcePath: sourcePath,
+      suggestedName: recognized.suggestedName,
+    );
     return WardrobeItem(
       id: id,
       name: suggested.isEmpty ? fallbackName : suggested,
@@ -332,8 +363,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
       appBar: AppBar(
+          flexibleSpace: glassAppBarBackdrop(),
         title: const Text('Гардероб'),
         actions: <Widget>[
           IconButton(
@@ -369,6 +403,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         child: const Icon(Icons.add),
       ),
       body: _buildBody(),
+      ),
     );
   }
 
@@ -440,7 +475,7 @@ class _WardrobeItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return GlassCard(
       key: Key('wardrobe-item-${item.id}'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -637,7 +672,10 @@ class _ErrorState extends StatelessWidget {
               color: AppColors.danger,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Не удалось загрузить гардероб', style: theme.textTheme.titleMedium),
+            Text(
+              'Не удалось загрузить гардероб',
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               'Проверьте подключение и попробуйте ещё раз.',

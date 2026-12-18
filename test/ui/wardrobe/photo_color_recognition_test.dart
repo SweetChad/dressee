@@ -142,6 +142,50 @@ void main() {
     },
   );
 
+  testWidgets('replaces a generic stub name with a smart Russian suggestion', (
+    tester,
+  ) async {
+    final repository = InMemoryWardrobeRepository();
+    final recognition = StubRecognitionService(
+      overrides: <String, RecognitionResult>{
+        '/photos/shirt.jpg': RecognitionResult(
+          items: <RecognizedItem>[
+            RecognizedItem(
+              category: ItemCategory.top,
+              colors: const <String>['#FFFFFF'],
+              pattern: Pattern.solid,
+              confidence: 0.9,
+              suggestedName: 'Dress',
+            ),
+          ],
+          confidence: 0.9,
+        ),
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: WardrobeScreen(
+          repository: repository,
+          recognition: recognition,
+          photoPicker: () async => '/photos/shirt.jpg',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('wardrobe-add-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-item-photo')));
+    await tester.pumpAndSettle();
+
+    final nameField = tester.widget<TextField>(
+      find.byKey(const Key('add-item-name')),
+    );
+    expect(nameField.controller?.text, 'Белая рубашка');
+  });
+
   testWidgets('batch draft rejects a malformed color', (tester) async {
     final repository = InMemoryWardrobeRepository();
     final recognition = StubRecognitionService(

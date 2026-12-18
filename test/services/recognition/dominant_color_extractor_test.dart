@@ -111,4 +111,45 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('ignores a uniform background around the object', () {
+    final rgba = List<List<int>>.filled(64, color(255, 255, 255));
+    for (var y = 2; y < 6; y++) {
+      for (var x = 2; x < 6; x++) {
+        rgba[y * 8 + x] = color(255, 0, 0);
+      }
+    }
+
+    final result = extractor.extract(pixels(rgba), width: 8, height: 8);
+
+    expect(result.colors, <String>['#FF0000']);
+    expect(result.dominantShare, 1.0);
+  });
+
+  test('ignores a softly varying background around several objects', () {
+    const size = 12;
+    final rgba = List<List<int>>.filled(size * size, color(255, 255, 255));
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        rgba[y * size + x] = (x + y) % 2 == 0
+            ? color(245, 245, 245)
+            : color(235, 235, 235);
+      }
+    }
+    for (var y = 3; y < 7; y++) {
+      for (var x = 2; x < 6; x++) {
+        rgba[y * size + x] = color(255, 0, 0);
+      }
+    }
+    for (var y = 4; y < 6; y++) {
+      for (var x = 7; x < 11; x++) {
+        rgba[y * size + x] = color(0, 0, 255);
+      }
+    }
+
+    final result = extractor.extract(pixels(rgba), width: size, height: size);
+
+    expect(result.colors, <String>['#FF0000', '#0000FF']);
+    expect(result.dominantShare, closeTo(2 / 3, 0.001));
+  });
 }

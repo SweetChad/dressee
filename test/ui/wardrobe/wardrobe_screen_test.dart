@@ -230,4 +230,28 @@ void main() {
     expect(find.byKey(const Key('add-item-name')), findsOneWidget);
     expect(find.text('Формат: #RRGGBB'), findsOneWidget);
   });
+
+  testWidgets('delete confirmation is a glass dialog', (tester) async {
+    final repository = InMemoryWardrobeRepository(
+      initialItems: <WardrobeItem>[buildItem()],
+    );
+
+    await tester.pumpWidget(wrap(repository));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('wardrobe-delete-item-1')));
+    await tester.pumpAndSettle();
+
+    final dialog = find.byType(AlertDialog);
+    expect(dialog, findsOneWidget);
+    expect(
+      tester.widget<AlertDialog>(dialog).backgroundColor,
+      Colors.transparent,
+    );
+    expect(
+      find.ancestor(of: dialog, matching: find.byType(BackdropFilter)),
+      findsWidgets,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -14,4 +14,13 @@ abstract final class AppColors {
   static const Color success = Color(0xFF3E8E5A);
   static const Color warning = Color(0xFFC98A2B);
   static const Color danger = Color(0xFFC0453D);
+
+  static const Color glassTint = Color(0xB8FFFFFF);
+  static const Color glassTintSoft = Color(0x66FFFFFF);
+  static const Color glassEdge = Color(0xD9FFFFFF);
+  static const Color glassShadow = Color(0x14000000);
+
+  static const Color ambientBlue = Color(0x664A6FA5);
+  static const Color ambientWarm = Color(0x55D9A47A);
+  static const Color ambientMint = Color(0x553E8E8A);
 }

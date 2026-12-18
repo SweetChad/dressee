@@ -1,9 +1,11 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'category_labels.dart';
@@ -11,6 +13,7 @@ import 'photo_picker.dart';
 import 'photo_preview.dart';
 
 final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
+const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// One editable row inside [BatchAddSheet].
 class _BatchDraft {
@@ -122,8 +125,15 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
       photoPath = sourcePath;
     }
 
-    final suggested = recognized?.suggestedName?.trim() ?? '';
     final colors = recognized?.colors ?? const <String>['#1C1B1A'];
+    final suggested = recognized == null
+        ? ''
+        : _nameSuggester.suggest(
+            category: recognized.category,
+            colors: recognized.colors,
+            sourcePath: sourcePath,
+            suggestedName: recognized.suggestedName,
+          );
     return _BatchDraft(
       photoPath: photoPath,
       name: TextEditingController(
@@ -204,6 +214,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     final media = MediaQuery.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: GlassSheet(
       child: SizedBox(
         height: media.size.height * 0.85,
         child: Column(
@@ -260,7 +271,9 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xl,
+                  ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -278,8 +291,9 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                           onCategoryChanged: (category) => setState(
                             () => _drafts[index].category = category,
                           ),
-                          onPatternChanged: (pattern) =>
-                              setState(() => _drafts[index].pattern = pattern),
+                            onPatternChanged: (pattern) => setState(
+                              () => _drafts[index].pattern = pattern,
+                            ),
                         ),
                       ),
                   ],
@@ -316,6 +330,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -339,7 +354,7 @@ class _BatchDraftCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return GlassCard(
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(
@@ -371,12 +386,16 @@ class _BatchDraftCard extends StatelessWidget {
                   DropdownButtonFormField<ItemCategory>(
                     key: Key('batch-category-$index'),
                     initialValue: draft.category,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Категория'),
                     items: ItemCategory.values
                         .map(
                           (category) => DropdownMenuItem<ItemCategory>(
                             value: category,
-                            child: Text(itemCategoryLabel(category)),
+                            child: Text(
+                              itemCategoryLabel(category),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
@@ -400,12 +419,16 @@ class _BatchDraftCard extends StatelessWidget {
                     DropdownButtonFormField<Pattern>(
                       key: Key('batch-pattern-$index'),
                       initialValue: draft.pattern,
+                      isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Узор'),
                       items: Pattern.values
                           .map(
                             (pattern) => DropdownMenuItem<Pattern>(
                               value: pattern,
-                              child: Text(patternLabel(pattern)),
+                              child: Text(
+                                patternLabel(pattern),
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
                           .toList(),

@@ -286,4 +286,29 @@ void main() {
     expect(find.byKey(const Key('looks-list')), findsOneWidget);
     expect(service.calls, 2);
   });
+
+  testWidgets('keeps Apply visible and compacts the context panel on a phone',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final service = RecordingRecommendationService(
+      wardrobe: buildWardrobe(),
+      outfits: InMemoryOutfitRepository(),
+    );
+
+    await tester.pumpWidget(wrap(service));
+    await tester.pumpAndSettle();
+
+    final confirm = find.byKey(const Key('context-confirm'));
+    expect(confirm, findsOneWidget);
+    expect(confirm.hitTestable(), findsOneWidget);
+    expect(tester.getRect(confirm).bottom, lessThanOrEqualTo(640));
+
+    final selectorRect = tester.getRect(
+      find.byKey(const Key('context-selector')),
+    );
+    expect(selectorRect.height, lessThan(640 * 0.35));
+  });
 }

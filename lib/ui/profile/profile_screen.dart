@@ -5,6 +5,7 @@ import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:dressee/ui/wardrobe/photo_preview.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,23 +110,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
       widget.backupService!.validateJson(contents);
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Заменить локальные данные?'),
-          content: const Text(
-            'Импорт заменит гардероб, образы, избранное, историю и оценки. '
-            'Текущие данные будут перезаписаны.',
+        builder: (dialogContext) => GlassPanel(
+          borderRadius: const BorderRadius.all(
+            Radius.circular(AppSpacing.radiusLg),
           ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена'),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xs,
+          ),
+          child: AlertDialog(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            insetPadding: EdgeInsets.zero,
+            title: const Text('Заменить локальные данные?'),
+            content: const Text(
+              'Импорт заменит гардероб, образы, избранное, историю и оценки. '
+              'Текущие данные будут перезаписаны.',
             ),
-            FilledButton(
-              key: const Key('backup-import-confirm'),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Заменить'),
-            ),
-          ],
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Отмена'),
+              ),
+              FilledButton(
+                key: const Key('backup-import-confirm'),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Заменить'),
+              ),
+            ],
+          ),
         ),
       );
       if (confirmed != true || !mounted) return;
@@ -153,27 +169,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  Widget _glassScaffold({
+    required PreferredSizeWidget appBar,
+    required Widget body,
+  }) {
+    return GlassBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: appBar,
+        body: body,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Профиль')),
+      return _glassScaffold(
+        appBar: AppBar(
+          flexibleSpace: glassAppBarBackdrop(),
+          title: const Text('Профиль'),
+        ),
         body: const Center(
           child: CircularProgressIndicator(key: Key('profile-loading')),
         ),
       );
     }
     if (_error != null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Профиль')),
+      return _glassScaffold(
+        appBar: AppBar(
+          flexibleSpace: glassAppBarBackdrop(),
+          title: const Text('Профиль'),
+        ),
         body: _ErrorState(onRetry: _load),
       );
     }
     final hasOutfits = widget.outfits != null;
     return DefaultTabController(
       length: hasOutfits ? 3 : 2,
-      child: Scaffold(
+      child: _glassScaffold(
         appBar: AppBar(
+          flexibleSpace: glassAppBarBackdrop(),
           title: const Text('Профиль'),
           actions: widget.backupService == null
               ? null
@@ -317,7 +353,7 @@ class _FavoriteCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return GlassCard(
       key: Key('favorite-item-${outfit.id}'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -360,7 +396,7 @@ class _HistoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return GlassCard(
       key: Key('history-item-${entry.outfit.id}'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -390,7 +426,7 @@ class _OutfitCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Card(
+    return GlassCard(
       key: Key('outfit-item-${outfit.id}'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),

@@ -2,6 +2,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../wardrobe/photo_picker.dart';
@@ -125,6 +126,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(context).viewInsets.bottom,
         ),
+        child: GlassSheet(
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.9,
@@ -169,7 +171,9 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                         onPressed: _pickPhoto,
                         icon: const Icon(Icons.photo_camera_outlined),
                         label: Text(
-                          _photoPath == null ? 'Добавить фото' : 'Сменить фото',
+                            _photoPath == null
+                                ? 'Добавить фото'
+                                : 'Сменить фото',
                         ),
                       ),
                       if (_photoError != null) ...<Widget>[
@@ -195,7 +199,10 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      Text('Вещи из гардероба', style: theme.textTheme.labelLarge),
+                        Text(
+                          'Вещи из гардероба',
+                          style: theme.textTheme.labelLarge,
+                        ),
                       const SizedBox(height: AppSpacing.sm),
                       if (widget.items.isEmpty)
                         Text(
@@ -270,6 +277,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

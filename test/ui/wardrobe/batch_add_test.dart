@@ -336,4 +336,36 @@ void main() {
     expect(find.text('Не удалось сохранить вещи'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('fits a narrow phone without overflow', (tester) async {
+    tester.view.physicalSize = const Size(320, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final recognition = StubRecognitionService(
+      overrides: <String, RecognitionResult>{
+        '/cache/coat.jpg': resultWith(
+          recognized(category: ItemCategory.outerwear, name: 'Верхняя одежда'),
+        ),
+      },
+    );
+
+    await tester.pumpWidget(
+      wrap(
+        InMemoryWardrobeRepository(),
+        recognition: recognition,
+        multiPhotoPicker: () async => <String>['/cache/coat.jpg'],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    await openBatch(tester);
+    await pickBatchPhotos(tester);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.byKey(const Key('batch-details-0')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

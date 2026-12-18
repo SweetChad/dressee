@@ -10,6 +10,7 @@ import 'package:dressee/services/share/share_service.dart';
 import 'package:dressee/ui/context/context_selector.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+import 'package:dressee/ui/theme/glass.dart';
 import 'package:dressee/ui/wardrobe/photo_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -68,16 +69,14 @@ class _LooksScreenState extends State<LooksScreen> {
         _context,
       );
       final items = await widget.wardrobe.getAll();
-      final savedOutfits = await widget.recommendationService.outfits
-          .getAll();
+      final savedOutfits = await widget.recommendationService.outfits.getAll();
       var verdicts = const <String, OutfitVerdict>{};
       final preferences = widget.preferences;
       if (preferences != null) {
         try {
           final feedback = await preferences.getAll();
           verdicts = <String, OutfitVerdict>{
-            for (final entry in feedback)
-              entry.combinationKey: entry.verdict,
+            for (final entry in feedback) entry.combinationKey: entry.verdict,
           };
         } catch (_) {
           verdicts = const <String, OutfitVerdict>{};
@@ -182,6 +181,8 @@ class _LooksScreenState extends State<LooksScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       builder: (_) => AddOutfitSheet(
         items: items,
         context: _context,
@@ -212,9 +213,8 @@ class _LooksScreenState extends State<LooksScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _addFavorite(Recommendation recommendation) async {
@@ -309,8 +309,11 @@ class _LooksScreenState extends State<LooksScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return GlassBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
       appBar: AppBar(
+          flexibleSpace: glassAppBarBackdrop(),
         title: const Text('Образы'),
         actions: [
           IconButton(
@@ -330,7 +333,7 @@ class _LooksScreenState extends State<LooksScreen> {
       body: Column(
         children: <Widget>[
           Flexible(
-            flex: 3,
+              flex: 2,
             child: ContextSelector(
               initial: _context,
               onChanged: _onContextChanged,
@@ -338,8 +341,9 @@ class _LooksScreenState extends State<LooksScreen> {
             ),
           ),
           const Divider(),
-          Expanded(flex: 4, child: _buildContent()),
+            Expanded(flex: 5, child: _buildContent()),
         ],
+      ),
       ),
     );
   }
@@ -433,7 +437,7 @@ class _LookCard extends StatelessWidget {
         .map((id) => itemNames[id] ?? id)
         .toList(growable: false);
 
-    return Card(
+    return GlassCard(
       key: Key('looks-item-$index'),
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -486,7 +490,9 @@ class _LookCard extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: AppColors.canvas,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.radiusPill,
+                      ),
                       border: Border.all(color: AppColors.border),
                     ),
                     child: Text(label, style: theme.textTheme.labelMedium),
@@ -519,10 +525,7 @@ class _LookCard extends StatelessWidget {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Expanded(
-                        child: Text(
-                          reason,
-                          style: theme.textTheme.bodyMedium,
-                        ),
+                        child: Text(reason, style: theme.textTheme.bodyMedium),
                       ),
                     ],
                   ),
@@ -532,8 +535,7 @@ class _LookCard extends StatelessWidget {
                 onDislike != null ||
                 onFavorite != null ||
                 onHistory != null ||
-                onShare != null)
-              ...<Widget>[
+                onShare != null) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
                 Wrap(
                   spacing: AppSpacing.sm,
@@ -544,9 +546,7 @@ class _LookCard extends StatelessWidget {
                         key: Key('looks-like-$index'),
                         onPressed: onLike,
                         icon: Icon(
-                          isLiked
-                              ? Icons.thumb_up
-                              : Icons.thumb_up_outlined,
+                        isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
                           size: 18,
                         ),
                         label: const Text('Нравится'),

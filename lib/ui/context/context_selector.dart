@@ -37,8 +37,17 @@ class _ContextSelectorState extends State<ContextSelector> {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+    return Column(
+      key: const Key('context-selector'),
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -56,7 +65,7 @@ class _ContextSelectorState extends State<ContextSelector> {
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
           _buildSection(
             context,
             title: 'Погода',
@@ -67,11 +76,12 @@ class _ContextSelectorState extends State<ContextSelector> {
                   key: Key('weather-${weather.name}'),
                   label: _weatherLabel(weather),
                   selected: _context.weather == weather,
-                  onTap: () => _update(_context.copyWith(weather: weather)),
+                        onTap: () =>
+                            _update(_context.copyWith(weather: weather)),
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
           _buildSection(
             context,
             title: 'Время',
@@ -82,11 +92,12 @@ class _ContextSelectorState extends State<ContextSelector> {
                   key: Key('daypart-${dayPart.name}'),
                   label: _dayPartLabel(dayPart),
                   selected: _context.dayPart == dayPart,
-                  onTap: () => _update(_context.copyWith(dayPart: dayPart)),
+                        onTap: () =>
+                            _update(_context.copyWith(dayPart: dayPart)),
                 ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
           _buildSection(
             context,
             title: 'Повод',
@@ -97,20 +108,33 @@ class _ContextSelectorState extends State<ContextSelector> {
                   key: Key('occasion-${occasion.name}'),
                   label: _occasionLabel(occasion),
                   selected: _context.occasion == occasion,
-                  onTap: () => _update(_context.copyWith(occasion: occasion)),
+                        onTap: () =>
+                            _update(_context.copyWith(occasion: occasion)),
                 ),
             ],
           ),
-          if (widget.onConfirmed != null) ...[
-            const SizedBox(height: AppSpacing.xl),
-            ElevatedButton(
+              ],
+            ),
+          ),
+        ),
+        if (widget.onConfirmed != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.md,
+              AppSpacing.md,
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
               key: const Key('context-confirm'),
               onPressed: () => widget.onConfirmed?.call(_context),
               child: const Text('Применить'),
             ),
-          ],
-        ],
       ),
+          ),
+      ],
     );
   }
 
@@ -129,12 +153,8 @@ class _ContextSelectorState extends State<ContextSelector> {
                 fontWeight: FontWeight.w600,
               ),
         ),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: chips,
-        ),
+        const SizedBox(height: 5),
+        Wrap(spacing: 5, runSpacing: 5, children: chips),
       ],
     );
   }
@@ -157,9 +177,7 @@ class _ContextSelectorState extends State<ContextSelector> {
       labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
             color: selected ? AppColors.surface : AppColors.textPrimary,
           ),
-      side: BorderSide(
-        color: selected ? AppColors.accent : AppColors.border,
-      ),
+      side: BorderSide(color: selected ? AppColors.accent : AppColors.border),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
       ),
