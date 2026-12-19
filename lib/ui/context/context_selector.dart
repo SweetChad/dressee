@@ -28,11 +28,18 @@ class _ContextSelectorState extends State<ContextSelector> {
   void initState() {
     super.initState();
     _context = widget.initial;
+    if (!_allowedWeathers(_context.season).contains(_context.weather)) {
+      _context = _context.copyWith(weather: Weather.cloudy);
+    }
   }
 
   void _update(OutfitContext next) {
-    setState(() => _context = next);
-    widget.onChanged(next);
+    var fixed = next;
+    if (!_allowedWeathers(fixed.season).contains(fixed.weather)) {
+      fixed = fixed.copyWith(weather: Weather.cloudy);
+    }
+    setState(() => _context = fixed);
+    widget.onChanged(fixed);
   }
 
   @override
@@ -70,7 +77,7 @@ class _ContextSelectorState extends State<ContextSelector> {
             context,
             title: 'Погода',
             chips: [
-              for (final weather in Weather.values)
+              for (final weather in _allowedWeathers(_context.season))
                 _buildChip(
                   context,
                   key: Key('weather-${weather.name}'),
@@ -194,6 +201,24 @@ class _ContextSelectorState extends State<ContextSelector> {
         return 'Лето';
       case Season.autumn:
         return 'Осень';
+    }
+  }
+
+  static List<Weather> _allowedWeathers(Season season) {
+    switch (season) {
+      case Season.summer:
+        return [
+          for (final weather in Weather.values)
+            if (weather != Weather.snow) weather,
+        ];
+      case Season.winter:
+        return [
+          for (final weather in Weather.values)
+            if (weather != Weather.hot) weather,
+        ];
+      case Season.spring:
+      case Season.autumn:
+        return Weather.values;
     }
   }
 
