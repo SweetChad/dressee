@@ -15,6 +15,7 @@ import 'package:dressee/ui/wardrobe/photo_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_outfit_sheet.dart';
+import 'slide_away_bar.dart';
 
 /// Recommendations screen showing saved and freshly generated outfits.
 class LooksScreen extends StatefulWidget {
@@ -43,7 +44,8 @@ class LooksScreen extends StatefulWidget {
   State<LooksScreen> createState() => _LooksScreenState();
 }
 
-class _LooksScreenState extends State<LooksScreen> {
+class _LooksScreenState extends State<LooksScreen>
+    with SingleTickerProviderStateMixin {
   late OutfitContext _context;
   List<Recommendation>? _recommendations;
   Map<String, String> _itemNames = const <String, String>{};
@@ -51,12 +53,71 @@ class _LooksScreenState extends State<LooksScreen> {
   Map<String, OutfitVerdict> _verdicts = const <String, OutfitVerdict>{};
   Object? _error;
   bool _loading = true;
+  late final AnimationController _menuAnim = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 200),
+  );
+  bool _menuVisible = true;
+  double? _lastListPixels;
+  double _downAccum = 0;
+  double _upAccum = 0;
+
+  static const _hideAfterPx = 60.0;
+  static const _showAfterPx = 120.0;
 
   @override
   void initState() {
     super.initState();
     _context = widget.initialContext;
+    _menuAnim.addListener(_onMenuAnimTick);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _menuAnim.removeListener(_onMenuAnimTick);
+    _menuAnim.dispose();
+    super.dispose();
+  }
+
+  /// Rebuilds the scaffold on every animation tick so [SlideAwayBar]'s
+  /// animated `preferredSize` re-flows the body smoothly while hiding.
+  void _onMenuAnimTick() => setState(() {});
+
+  void _setMenuVisible(bool visible) {
+    if (visible == _menuVisible) {
+      return;
+    }
+    _menuVisible = visible;
+    _menuAnim.animateTo(visible ? 1 : 0, curve: Curves.easeOutCubic);
+  }
+
+  /// Hides the menu while the feed scrolls down and brings it back after
+  /// ~2 items of upward scroll. The context panel scrolls separately and
+  /// never reaches this listener.
+  bool _onListScroll(ScrollNotification notification) {
+    final pixels = notification.metrics.pixels;
+    final last = _lastListPixels;
+    _lastListPixels = pixels;
+    if (last == null) {
+      return false;
+    }
+    final delta = pixels - last;
+    if (delta > 0) {
+      _upAccum = 0;
+      _downAccum += delta;
+      if (_downAccum >= _hideAfterPx && _menuVisible) {
+        _setMenuVisible(false);
+      }
+    } else if (delta < 0) {
+      _downAccum = 0;
+      _upAccum -= delta;
+      if (_upAccum >= _showAfterPx && !_menuVisible) {
+        _setMenuVisible(true);
+      }
+    }
+    return false;
   }
 
   Future<void> _load() async {
@@ -312,23 +373,27 @@ class _LooksScreenState extends State<LooksScreen> {
     return GlassBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-      appBar: AppBar(
+      appBar: SlideAwayBar(
+        key: const Key('looks-appbar'),
+        animation: _menuAnim,
+        child: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-        title: const Text('Образы'),
-        actions: [
-          IconButton(
-            key: const Key('looks-add-outfit'),
-            onPressed: _openAddOutfit,
-            tooltip: 'Добавить образ',
-            icon: const Icon(Icons.add_photo_alternate_outlined),
-          ),
-          IconButton(
-            key: const Key('looks-refresh'),
-            onPressed: _load,
-            tooltip: 'Обновить образы',
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
+          title: const Text('Образы'),
+          actions: [
+            IconButton(
+              key: const Key('looks-add-outfit'),
+              onPressed: _openAddOutfit,
+              tooltip: 'Добавить образ',
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+            ),
+            IconButton(
+              key: const Key('looks-refresh'),
+              onPressed: _load,
+              tooltip: 'Обновить образы',
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
       ),
       body: Column(
         children: <Widget>[
@@ -341,7 +406,13 @@ class _LooksScreenState extends State<LooksScreen> {
             ),
           ),
           const Divider(),
-            Expanded(flex: 5, child: _buildContent()),
+          Expanded(
+            flex: 8,
+            child: NotificationListener<ScrollNotification>(
+              onNotification: _onListScroll,
+              child: _buildContent(),
+            ),
+          ),
         ],
       ),
       ),

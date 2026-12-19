@@ -139,12 +139,16 @@ class _ContextSelectorState extends State<ContextSelector> {
               ),
               SizedBox(
                 width: 24,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < _sections.length; i++)
-                      _buildMarker(context, i, _sections[i].icon),
-                  ],
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < _sections.length; i++)
+                        _buildMarker(context, i, _sections[i].icon),
+                    ],
+                  ),
                 ),
               ),
             ],
