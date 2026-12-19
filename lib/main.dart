@@ -5,6 +5,7 @@ import 'package:dressee/domain/recommendation/recommendation_service.dart';
 import 'package:dressee/services/recognition/local_recognition_service.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/share/platform_share_service.dart';
+import 'package:dressee/ui/evaluation/evaluation_screen.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
 import 'package:dressee/ui/profile/profile_screen.dart';
 import 'package:dressee/ui/theme/app_theme.dart';
@@ -125,6 +126,10 @@ class _RootShellState extends State<_RootShell> {
         photoStorage: widget.photoStorage,
         preferences: widget.preferences,
       ),
+      EvaluationScreen(
+        wardrobe: widget.wardrobe,
+        outfits: widget.outfits,
+      ),
       ProfileScreen(
         library: widget.library,
         outfits: widget.outfits,
@@ -156,6 +161,11 @@ class _RootShellState extends State<_RootShell> {
               icon: Icon(Icons.auto_awesome_outlined),
               selectedIcon: Icon(Icons.auto_awesome),
               label: 'Образы',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grade_outlined),
+              selectedIcon: Icon(Icons.grade),
+              label: 'Оценка',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

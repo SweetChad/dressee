@@ -22,6 +22,11 @@ class _DresseeShellState extends State<DresseeShell> {
       description: 'Здесь появятся готовые образы.',
     ),
     _PlaceholderPage(
+      key: Key('evaluation-page'),
+      title: 'Оценка',
+      description: 'Здесь вы оцените свой образ.',
+    ),
+    _PlaceholderPage(
       key: Key('profile-page'),
       title: 'Профиль',
       description: 'Здесь будут настройки и избранное.',
@@ -49,6 +54,11 @@ class _DresseeShellState extends State<DresseeShell> {
             icon: Icon(Icons.auto_awesome_outlined),
             selectedIcon: Icon(Icons.auto_awesome),
             label: 'Образы',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.grade_outlined),
+            selectedIcon: Icon(Icons.grade),
+            label: 'Оценка',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
