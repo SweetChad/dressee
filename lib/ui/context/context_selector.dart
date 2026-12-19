@@ -22,7 +22,20 @@ class ContextSelector extends StatefulWidget {
 }
 
 class _ContextSelectorState extends State<ContextSelector> {
+  static const _sections = <({IconData icon, String title})>[
+    (icon: Icons.wb_sunny_outlined, title: 'Сезон'),
+    (icon: Icons.cloud_outlined, title: 'Погода'),
+    (icon: Icons.schedule, title: 'Время'),
+    (icon: Icons.track_changes, title: 'Повод'),
+  ];
+
   late OutfitContext _context;
+  final List<GlobalKey> _sectionKeys = List<GlobalKey>.generate(
+    _sections.length,
+    (_) => GlobalKey(),
+  );
+  final GlobalKey _scrollKey = GlobalKey();
+  int _currentSection = 0;
 
   @override
   void initState() {
@@ -42,123 +55,212 @@ class _ContextSelectorState extends State<ContextSelector> {
     widget.onChanged(fixed);
   }
 
+  /// Tracks which section occupies the top of the panel while it scrolls.
+  bool _onPanelScroll(ScrollNotification notification) {
+    final viewport = _scrollKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox) {
+      return false;
+    }
+    final top = viewport.localToGlobal(Offset.zero).dy;
+    var current = 0;
+    for (var i = 0; i < _sectionKeys.length; i++) {
+      final box = _sectionKeys[i].currentContext?.findRenderObject();
+      if (box is! RenderBox) {
+        continue;
+      }
+      if (box.localToGlobal(Offset.zero).dy <= top + 32) {
+        current = i;
+      }
+    }
+    if (current != _currentSection) {
+      setState(() => _currentSection = current);
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Column(
       key: const Key('context-selector'),
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.xs,
+            AppSpacing.xs,
+            AppSpacing.xs,
+            0,
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Подбор образа',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.md,
-              AppSpacing.xs,
-            ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSection(
-            context,
-            title: 'Сезон',
-            chips: [
-              for (final season in Season.values)
-                _buildChip(
-                  context,
-                  key: Key('season-${season.name}'),
-                  label: _seasonLabel(season),
-                  selected: _context.season == season,
-                  onTap: () => _update(_context.copyWith(season: season)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onPanelScroll,
+                  child: SingleChildScrollView(
+                    key: _scrollKey,
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < _sections.length; i++) ...[
+                          if (i > 0) const SizedBox(height: AppSpacing.md),
+                          KeyedSubtree(
+                            key: _sectionKeys[i],
+                            child: _buildSection(
+                              context,
+                              icon: _sections[i].icon,
+                              title: _sections[i].title,
+                              chips: _chipsFor(context, i),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-            ],
-          ),
-                const SizedBox(height: AppSpacing.lg),
-          _buildSection(
-            context,
-            title: 'Погода',
-            chips: [
-              for (final weather in _allowedWeathers(_context.season))
-                _buildChip(
-                  context,
-                  key: Key('weather-${weather.name}'),
-                  label: _weatherLabel(weather),
-                  selected: _context.weather == weather,
-                        onTap: () =>
-                            _update(_context.copyWith(weather: weather)),
+              ),
+              SizedBox(
+                width: 24,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < _sections.length; i++)
+                      _buildMarker(context, i, _sections[i].icon),
+                  ],
                 ),
+              ),
             ],
-          ),
-                const SizedBox(height: AppSpacing.lg),
-          _buildSection(
-            context,
-            title: 'Время',
-            chips: [
-              for (final dayPart in DayPart.values)
-                _buildChip(
-                  context,
-                  key: Key('daypart-${dayPart.name}'),
-                  label: _dayPartLabel(dayPart),
-                  selected: _context.dayPart == dayPart,
-                        onTap: () =>
-                            _update(_context.copyWith(dayPart: dayPart)),
-                ),
-            ],
-          ),
-                const SizedBox(height: AppSpacing.lg),
-          _buildSection(
-            context,
-            title: 'Повод',
-            chips: [
-              for (final occasion in Occasion.values)
-                _buildChip(
-                  context,
-                  key: Key('occasion-${occasion.name}'),
-                  label: _occasionLabel(occasion),
-                  selected: _context.occasion == occasion,
-                        onTap: () =>
-                            _update(_context.copyWith(occasion: occasion)),
-                ),
-            ],
-          ),
-              ],
-            ),
           ),
         ),
         if (widget.onConfirmed != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpacing.md,
               AppSpacing.xs,
-              AppSpacing.md,
-              AppSpacing.md,
+              AppSpacing.xs,
+              AppSpacing.xs,
+              AppSpacing.xs,
             ),
             child: SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-              key: const Key('context-confirm'),
-              onPressed: () => widget.onConfirmed?.call(_context),
-              child: const Text('Применить'),
+                key: const Key('context-confirm'),
+                onPressed: () => widget.onConfirmed?.call(_context),
+                child: const Text('Применить'),
+              ),
             ),
-      ),
           ),
       ],
     );
   }
 
+  Widget _buildMarker(BuildContext context, int index, IconData icon) {
+    final active = _currentSection == index;
+    return Padding(
+      key: Key('context-marker-$index'),
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: active
+          ? Icon(icon, size: 16, color: AppColors.textPrimary)
+          : Container(
+              width: 4,
+              height: 4,
+              decoration: const BoxDecoration(
+                color: AppColors.border,
+                shape: BoxShape.circle,
+              ),
+            ),
+    );
+  }
+
+  List<Widget> _chipsFor(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        return [
+          for (final season in Season.values)
+            _buildChip(
+              context,
+              key: Key('season-${season.name}'),
+              label: _seasonLabel(season),
+              selected: _context.season == season,
+              onTap: () => _update(_context.copyWith(season: season)),
+            ),
+        ];
+      case 1:
+        return [
+          for (final weather in _allowedWeathers(_context.season))
+            _buildChip(
+              context,
+              key: Key('weather-${weather.name}'),
+              label: _weatherLabel(weather),
+              selected: _context.weather == weather,
+              onTap: () => _update(_context.copyWith(weather: weather)),
+            ),
+        ];
+      case 2:
+        return [
+          for (final dayPart in DayPart.values)
+            _buildChip(
+              context,
+              key: Key('daypart-${dayPart.name}'),
+              label: _dayPartLabel(dayPart),
+              selected: _context.dayPart == dayPart,
+              onTap: () => _update(_context.copyWith(dayPart: dayPart)),
+            ),
+        ];
+      case 3:
+        return [
+          for (final occasion in Occasion.values)
+            _buildChip(
+              context,
+              key: Key('occasion-${occasion.name}'),
+              label: _occasionLabel(occasion),
+              selected: _context.occasion == occasion,
+              onTap: () => _update(_context.copyWith(occasion: occasion)),
+            ),
+        ];
+      default:
+        return const <Widget>[];
+    }
+  }
+
   Widget _buildSection(
     BuildContext context, {
+    required IconData icon,
     required String title,
     required List<Widget> chips,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+        Row(
+          children: [
+            Icon(icon, size: 16, color: AppColors.textPrimary),
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
               ),
+            ),
+          ],
         ),
         const SizedBox(height: 5),
         Wrap(spacing: 5, runSpacing: 5, children: chips),
