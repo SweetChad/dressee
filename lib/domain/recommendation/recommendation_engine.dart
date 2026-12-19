@@ -74,6 +74,9 @@ class RecommendationEngine {
       if (!seenKeys.add(key)) {
         continue;
       }
+      if (_isSeasonExcluded(items, context)) {
+        continue;
+      }
 
       candidates.add(
         _buildCandidate(
@@ -94,6 +97,9 @@ class RecommendationEngine {
           .toList(growable: false);
       final key = combinationKeyFor(itemIds);
       if (!seenKeys.add(key)) {
+        continue;
+      }
+      if (_isSeasonExcluded(combination, context)) {
         continue;
       }
 
@@ -117,6 +123,11 @@ class RecommendationEngine {
         (candidate) => candidate.recommendation,
       ),
     );
+  }
+
+  /// True when two or more items do not suit the context season.
+  bool _isSeasonExcluded(List<WardrobeItem> items, OutfitContext context) {
+    return const SeasonRule().offenders(items, context).length >= 2;
   }
 
   _Candidate _buildCandidate({

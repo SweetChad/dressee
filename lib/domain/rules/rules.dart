@@ -12,16 +12,16 @@ const Set<String> _neutralColors = {
   '#000080',
 };
 
-String _seasonLabel(Season season) {
+String _seasonGenitive(Season season) {
   switch (season) {
     case Season.winter:
-      return 'зима';
+      return 'зимы';
     case Season.spring:
-      return 'весна';
+      return 'весны';
     case Season.summer:
-      return 'лето';
+      return 'лета';
     case Season.autumn:
-      return 'осень';
+      return 'осени';
   }
 }
 
@@ -207,21 +207,29 @@ class SeasonRule implements StyleRule {
   @override
   String get id => 'season';
 
-  @override
-  RuleViolation? evaluate(List<WardrobeItem> items, OutfitContext context) {
-    final offenders = items
+  /// Names of the items that do not suit the context season, in input order.
+  List<String> offenders(List<WardrobeItem> items, OutfitContext context) {
+    return items
         .where((item) => !item.seasons.contains(context.season))
         .map((item) => item.name)
         .toList(growable: false);
-    if (offenders.isEmpty) {
+  }
+
+  @override
+  RuleViolation? evaluate(List<WardrobeItem> items, OutfitContext context) {
+    final names = offenders(items, context);
+    if (names.isEmpty) {
       return null;
     }
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.warning,
-      message:
-          'Некоторые вещи не подходят для сезона «${_seasonLabel(context.season)}»: '
-          '${offenders.join(', ')}.',
+      message: names
+          .map(
+            (name) =>
+                '«$name» не подходит для ${_seasonGenitive(context.season)}',
+          )
+          .join('\n'),
     );
   }
 }
