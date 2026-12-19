@@ -156,7 +156,7 @@ class GlassBar extends StatelessWidget {
   const GlassBar({
     super.key,
     required this.child,
-    this.borderRadius = const BorderRadius.vertical(top: Radius.circular(24)),
+    this.borderRadius = const BorderRadius.all(Radius.circular(28)),
   });
 
   final Widget child;
@@ -164,20 +164,40 @@ class GlassBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: <Color>[Color(0xD9FFFFFF), Color(0xA6FFFFFF)],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      // Shadow sits outside the clip so the rounded corners keep it.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: AppColors.glassShadow,
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
-            border: const Border(top: BorderSide(color: AppColors.glassEdge)),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[Color(0x99FFFFFF), Color(0x66FFFFFF)],
+                ),
+                border: Border.all(color: AppColors.glassEdge),
+              ),
+              child: child,
+            ),
           ),
-          child: child,
         ),
       ),
     );
