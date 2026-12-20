@@ -48,3 +48,6 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 /android/.kotlin/
+
+# Локальные сборки для теста (dist/dressee-latest.apk, dist/web)
+/dist/
