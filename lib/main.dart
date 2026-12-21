@@ -62,6 +62,9 @@ class DresseeApp extends StatelessWidget {
     return MaterialApp(
       title: 'dressee',
       debugShowCheckedModeBanner: false,
+      locale: const Locale('ru'),
+      supportedLocales: const <Locale>[Locale('ru')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light(),
       home: _RootShell(
         wardrobe: wardrobe,
