@@ -320,7 +320,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage('Добавлено ${items.length} вещей');
+      _showMessage(
+        items.length == 1
+            ? 'Добавлена 1 вещь'
+            : 'Добавлено ${items.length} вещей',
+      );
     } finally {
       if (mounted) {
         setState(() => _recognizingOutfit = false);

@@ -57,25 +57,49 @@ class StubRecognitionService implements RecognitionService {
       return override;
     }
 
+    if (_looksLikeOutfit(imagePath)) {
+      return RecognitionResult(
+        items: [
+          RecognizedItem(
+            category: ItemCategory.top,
+            colors: _defaultColors,
+            pattern: Pattern.solid,
+            confidence: _outfitConfidence,
+            suggestedName: _suggestedName(ItemCategory.top),
+          ),
+          RecognizedItem(
+            category: ItemCategory.bottom,
+            colors: _defaultColors,
+            pattern: Pattern.solid,
+            confidence: _outfitConfidence,
+            suggestedName: _suggestedName(ItemCategory.bottom),
+          ),
+        ],
+        confidence: _outfitConfidence,
+      );
+    }
+
+    final category = _categoryForPath(imagePath);
     return RecognitionResult(
       items: [
         RecognizedItem(
-          category: ItemCategory.top,
+          category: category,
           colors: _defaultColors,
           pattern: Pattern.solid,
           confidence: _outfitConfidence,
-          suggestedName: _suggestedName(ItemCategory.top),
-        ),
-        RecognizedItem(
-          category: ItemCategory.bottom,
-          colors: _defaultColors,
-          pattern: Pattern.solid,
-          confidence: _outfitConfidence,
-          suggestedName: _suggestedName(ItemCategory.bottom),
+          suggestedName: _suggestedName(category),
         ),
       ],
       confidence: _outfitConfidence,
     );
+  }
+
+  static bool _looksLikeOutfit(String imagePath) {
+    final path = imagePath.toLowerCase();
+    return path.contains('look') ||
+        path.contains('outfit') ||
+        path.contains('образ') ||
+        path.contains('комплект');
   }
 
   void _validatePath(String imagePath) {
