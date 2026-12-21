@@ -548,7 +548,7 @@ class _ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Проверьте подключение и попробуйте ещё раз.',
+              'Попробуйте ещё раз.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
