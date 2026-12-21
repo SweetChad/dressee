@@ -19,3 +19,22 @@ abstract interface class RecoverableLocalStorage implements LocalStorage {
   /// Returns and clears whether a recovery happened since the last call.
   bool takeRecoveredFromBackup();
 }
+
+/// Optional capability for storages that can snapshot several keys while they
+/// are replaced, such as during a backup import.
+///
+/// The snapshot is durable until the next successful storage start: after
+/// [markImportComplete] it is only cleaned up on the next startup, and if the
+/// import is interrupted the next startup restores the captured values.
+abstract interface class TransactionalLocalStorage implements LocalStorage {
+  /// Captures the current values for [keys] in an in-progress snapshot.
+  Future<void> beginImportSnapshot(Iterable<String> keys);
+
+  /// Marks the snapshot as successfully imported. The snapshot is kept until
+  /// the next startup, when it is deleted.
+  Future<void> markImportComplete();
+
+  /// Restores the values captured by [beginImportSnapshot]. If restoring fails
+  /// partway, the snapshot stays available for the next startup recovery.
+  Future<void> restoreImportSnapshot();
+}

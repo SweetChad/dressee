@@ -16,12 +16,17 @@ import 'local_storage.dart';
 /// This implementation uses `dart:io`, so it is intentionally not exported from
 /// the local barrel nor referenced by the shared repositories; that keeps web
 /// builds free of `dart:io`.
-class FileLocalStorage implements RecoverableLocalStorage {
+class FileLocalStorage
+    implements RecoverableLocalStorage, TransactionalLocalStorage {
   FileLocalStorage(String directoryPath)
     : _directory = Directory(directoryPath) {
     _directory.createSync(recursive: true);
     _removeStaleTemporaryFiles();
+    _recoverInterruptedImport();
   }
+
+  /// Name of the durable journal kept during a backup import.
+  static const String importSnapshotFileName = '.import_snapshot.json';
 
   final Directory _directory;
   bool _recoveredFromBackup = false;
@@ -39,6 +44,159 @@ class FileLocalStorage implements RecoverableLocalStorage {
     final value = _recoveredFromBackup;
     _recoveredFromBackup = false;
     return value;
+  }
+
+  File get _importSnapshotFile => File(
+    '${_directory.path}${Platform.pathSeparator}$importSnapshotFileName',
+  );
+
+  @override
+  Future<void> beginImportSnapshot(Iterable<String> keys) async {
+    final values = <String, String?>{};
+    for (final key in keys) {
+      values[key] = await read(key);
+    }
+    await _writeImportSnapshot(<String, dynamic>{
+      'status': 'in_progress',
+      'values': values,
+    });
+  }
+
+  @override
+  Future<void> markImportComplete() async {
+    final journal = await _readImportSnapshot();
+    await _writeImportSnapshot(<String, dynamic>{
+      ...journal,
+      'status': 'complete',
+    });
+  }
+
+  @override
+  Future<void> restoreImportSnapshot() async {
+    final journal = await _readImportSnapshot();
+    final values = _decodeImportSnapshotValues(journal);
+    for (final entry in values.entries) {
+      final value = entry.value;
+      if (value == null) {
+        await delete(entry.key);
+      } else {
+        await write(entry.key, value);
+      }
+    }
+    await _writeImportSnapshot(<String, dynamic>{
+      ...journal,
+      'status': 'rolled_back',
+    });
+  }
+
+  Future<Map<String, dynamic>> _readImportSnapshot() async {
+    final content = await _readIfPresent(_importSnapshotFile);
+    if (content == null) {
+      throw StateError('Снимок импорта не найден');
+    }
+    final decoded = jsonDecode(content);
+    if (decoded is! Map) {
+      throw const FormatException('Снимок импорта повреждён');
+    }
+    final journal = Map<String, dynamic>.from(decoded);
+    if (journal['status'] is! String || journal['values'] is! Map) {
+      throw const FormatException('Снимок импорта повреждён');
+    }
+    return journal;
+  }
+
+  Map<String, String?> _decodeImportSnapshotValues(
+    Map<String, dynamic> journal,
+  ) {
+    final raw = journal['values'] as Map;
+    final values = <String, String?>{};
+    for (final entry in raw.entries) {
+      if (entry.key is! String ||
+          (entry.value != null && entry.value is! String)) {
+        throw const FormatException('Снимок импорта повреждён');
+      }
+      values[entry.key as String] = entry.value as String?;
+    }
+    return values;
+  }
+
+  Future<void> _writeImportSnapshot(Map<String, dynamic> journal) async {
+    final file = _importSnapshotFile;
+    final temporary = File('${file.path}.tmp');
+    try {
+      await temporary.writeAsString(jsonEncode(journal), flush: true);
+      await temporary.rename(file.path);
+    } catch (_) {
+      await _deleteIfExists(temporary);
+      rethrow;
+    }
+  }
+
+  void _recoverInterruptedImport() {
+    final file = _importSnapshotFile;
+    if (!file.existsSync()) {
+      return;
+    }
+
+    late final Map<String, dynamic> journal;
+    late final Map<String, String?> values;
+    try {
+      final raw = file.readAsStringSync();
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        throw const FormatException('bad snapshot');
+      }
+      journal = Map<String, dynamic>.from(decoded);
+      if (journal['status'] is! String) {
+        throw const FormatException('bad snapshot');
+      }
+      if (journal['status'] == 'complete' ||
+          journal['status'] == 'rolled_back') {
+        file.deleteSync();
+        return;
+      }
+      if (journal['status'] != 'in_progress') {
+        throw const FormatException('bad snapshot');
+      }
+      values = _decodeImportSnapshotValues(journal);
+    } catch (_) {
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      try {
+        file.renameSync('${file.path}.corrupt-$timestamp');
+      } catch (_) {
+        // Leave the journal in place rather than blocking startup.
+      }
+      return;
+    }
+
+    try {
+      for (final entry in values.entries) {
+        final target = _fileFor(entry.key);
+        final value = entry.value;
+        if (value == null) {
+          _deleteFileSync(target);
+          _deleteFileSync(File('${target.path}.bak'));
+          _deleteFileSync(File('${target.path}.tmp'));
+        } else {
+          final temporary = File('${target.path}.tmp');
+          temporary.writeAsStringSync(value, flush: true);
+          temporary.renameSync(target.path);
+        }
+      }
+      file.deleteSync();
+    } catch (_) {
+      // Recovery is best-effort; keep the journal for the next startup.
+    }
+  }
+
+  void _deleteFileSync(File file) {
+    try {
+      if (file.existsSync()) {
+        file.deleteSync();
+      }
+    } catch (_) {
+      // Best-effort cleanup.
+    }
   }
 
   @override

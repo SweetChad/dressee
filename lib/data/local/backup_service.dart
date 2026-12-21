@@ -191,7 +191,29 @@ class BackupService {
       });
     }
 
+    final transactional = storage is TransactionalLocalStorage
+        ? storage as TransactionalLocalStorage
+        : null;
+
     await withKeyLocks(0, () async {
+      if (transactional != null) {
+        await transactional.beginImportSnapshot(LocalBackupKeys.all);
+        try {
+          for (final key in LocalBackupKeys.all) {
+            await storage.write(key, changes[key]!);
+          }
+          await transactional.markImportComplete();
+        } catch (_) {
+          try {
+            await transactional.restoreImportSnapshot();
+          } catch (_) {
+            // Keep the snapshot so the next startup can restore it.
+          }
+          rethrow;
+        }
+        return;
+      }
+
       final previous = <String, String?>{
         for (final key in LocalBackupKeys.all) key: await storage.read(key),
       };
@@ -262,12 +284,14 @@ class BackupService {
       }
       final photos = <String, String>{};
       for (final entry in rawPhotos.entries) {
-        if (entry.key is! String ||
-            entry.value is! String ||
-            !(entry.value as String).startsWith('data:')) {
+        if (entry.key is! String || entry.value is! String) {
           throw const FormatException('Фото в резервной копии повреждено');
         }
-        photos[entry.key as String] = entry.value as String;
+        final embedded = entry.value as String;
+        if (!_isReadablePhotoData(embedded)) {
+          throw const FormatException('Фото в резервной копии повреждено');
+        }
+        photos[entry.key as String] = embedded;
       }
 
       final wardrobe = rawWardrobe
@@ -316,6 +340,22 @@ class BackupService {
       rethrow;
     } catch (error) {
       throw FormatException('Резервная копия повреждена: $error');
+    }
+  }
+
+  bool _isReadablePhotoData(String value) {
+    final match = RegExp(
+      r'^data:([^;,]+);base64,([A-Za-z0-9+/=\s]*)$',
+      dotAll: true,
+    ).firstMatch(value);
+    if (match == null) {
+      return false;
+    }
+    try {
+      base64Decode(match.group(2)!.replaceAll(RegExp(r'\s+'), ''));
+      return true;
+    } on FormatException {
+      return false;
     }
   }
 
