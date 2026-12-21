@@ -26,6 +26,7 @@ Future<void> main() async {
       preferences: LocalPreferenceRepository(storage: storage),
       backupService: BackupService(storage: storage),
       recognition: LocalRecognitionService(),
+      storage: storage,
     ),
   );
 }
@@ -41,6 +42,7 @@ class DresseeApp extends StatelessWidget {
     PreferenceRepository? preferences,
     BackupService? backupService,
     this.recognition,
+    this.storage,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
@@ -56,6 +58,7 @@ class DresseeApp extends StatelessWidget {
   final PreferenceRepository preferences;
   final BackupService backupService;
   final RecognitionService? recognition;
+  final LocalStorage? storage;
 
   @override
   Widget build(BuildContext context) {
@@ -74,6 +77,7 @@ class DresseeApp extends StatelessWidget {
         preferences: preferences,
         backupService: backupService,
         recognition: recognition,
+        storage: storage,
       ),
     );
   }
@@ -88,6 +92,7 @@ class _RootShell extends StatefulWidget {
     required this.preferences,
     required this.backupService,
     required this.recognition,
+    this.storage,
   });
 
   final WardrobeRepository wardrobe;
@@ -97,6 +102,7 @@ class _RootShell extends StatefulWidget {
   final PreferenceRepository preferences;
   final BackupService backupService;
   final RecognitionService? recognition;
+  final LocalStorage? storage;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -106,10 +112,15 @@ class _RootShellState extends State<_RootShell> {
   late final RecommendationService _recommendations;
   late final List<Widget> _pages;
   int _selectedIndex = 0;
+  bool _recoveryNotified = false;
 
   @override
   void initState() {
     super.initState();
+    final storage = widget.storage;
+    if (storage is RecoverableLocalStorage) {
+      storage.setRecoveryListener(_onStorageRecovered);
+    }
     _recommendations = RecommendationService(
       wardrobe: widget.wardrobe,
       outfits: widget.outfits,
@@ -139,6 +150,31 @@ class _RootShellState extends State<_RootShell> {
         backupService: widget.backupService,
       ),
     ];
+  }
+
+  void _onStorageRecovered() {
+    if (_recoveryNotified) {
+      return;
+    }
+    _recoveryNotified = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Данные восстановлены из копии')),
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  @override
+  void dispose() {
+    final storage = widget.storage;
+    if (storage is RecoverableLocalStorage) {
+      storage.setRecoveryListener(null);
+    }
+    super.dispose();
   }
 
   @override

@@ -9,3 +9,13 @@ abstract interface class LocalStorage {
 
   Future<void> delete(String key);
 }
+
+/// Optional capability for storages that keep a backup copy of JSON values.
+abstract interface class RecoverableLocalStorage implements LocalStorage {
+  /// Registers a callback fired once when a damaged value is restored from
+  /// its backup copy.
+  void setRecoveryListener(void Function()? listener);
+
+  /// Returns and clears whether a recovery happened since the last call.
+  bool takeRecoveredFromBackup();
+}
