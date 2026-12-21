@@ -1,9 +1,11 @@
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 
+import 'backup_reminder_repository.dart';
 import 'preference_repository.dart';
 
 /// In-memory [PreferenceRepository] keyed by outfit combination.
-class InMemoryPreferenceRepository implements PreferenceRepository {
+class InMemoryPreferenceRepository
+    implements PreferenceRepository, BackupReminderRepository {
   InMemoryPreferenceRepository({
     Iterable<OutfitFeedback> initialFeedback = const <OutfitFeedback>[],
   }) {
@@ -13,6 +15,26 @@ class InMemoryPreferenceRepository implements PreferenceRepository {
   }
 
   final Map<String, OutfitFeedback> _feedback = <String, OutfitFeedback>{};
+  DateTime? _lastBackupAt;
+  DateTime? _snoozedUntil;
+
+  @override
+  Future<BackupReminderSettings> getBackupReminderSettings() async =>
+      BackupReminderSettings(
+        lastBackupAt: _lastBackupAt,
+        snoozedUntil: _snoozedUntil,
+      );
+
+  @override
+  Future<void> recordBackupCreated(DateTime createdAt) async {
+    _lastBackupAt = createdAt;
+    _snoozedUntil = null;
+  }
+
+  @override
+  Future<void> snoozeBackupReminder(DateTime until) async {
+    _snoozedUntil = until;
+  }
 
   @override
   Future<List<OutfitFeedback>> getAll() async {

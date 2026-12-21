@@ -2,11 +2,14 @@ import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/local.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/services/backup/backup_file_service.dart';
+import 'package:dressee/services/backup/backup_reminder_policy.dart';
 import 'package:dressee/services/recognition/local_recognition_service.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/share/platform_share_service.dart';
 import 'package:dressee/ui/evaluation/evaluation_screen.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
+import 'package:dressee/ui/profile/backup_reminder_banner.dart';
 import 'package:dressee/ui/profile/profile_screen.dart';
 import 'package:dressee/ui/theme/app_theme.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -41,6 +44,7 @@ class DresseeApp extends StatelessWidget {
     PhotoStorage? photoStorage,
     PreferenceRepository? preferences,
     BackupService? backupService,
+    this.backupFiles,
     this.recognition,
     this.storage,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
@@ -57,6 +61,7 @@ class DresseeApp extends StatelessWidget {
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
   final BackupService backupService;
+  final BackupFileService? backupFiles;
   final RecognitionService? recognition;
   final LocalStorage? storage;
 
@@ -76,6 +81,7 @@ class DresseeApp extends StatelessWidget {
         photoStorage: photoStorage,
         preferences: preferences,
         backupService: backupService,
+        backupFiles: backupFiles,
         recognition: recognition,
         storage: storage,
       ),
@@ -92,6 +98,7 @@ class _RootShell extends StatefulWidget {
     required this.preferences,
     required this.backupService,
     required this.recognition,
+    this.backupFiles,
     this.storage,
   });
 
@@ -101,6 +108,7 @@ class _RootShell extends StatefulWidget {
   final PhotoStorage photoStorage;
   final PreferenceRepository preferences;
   final BackupService backupService;
+  final BackupFileService? backupFiles;
   final RecognitionService? recognition;
   final LocalStorage? storage;
 
@@ -113,6 +121,15 @@ class _RootShellState extends State<_RootShell> {
   late final List<Widget> _pages;
   int _selectedIndex = 0;
   bool _recoveryNotified = false;
+  bool _showBackupReminder = false;
+  bool _backupReminderDismissed = false;
+
+  BackupReminderRepository? get _backupReminders {
+    final preferences = widget.preferences;
+    return preferences is BackupReminderRepository
+        ? preferences as BackupReminderRepository
+        : null;
+  }
 
   @override
   void initState() {
@@ -148,8 +165,66 @@ class _RootShellState extends State<_RootShell> {
         library: widget.library,
         outfits: widget.outfits,
         backupService: widget.backupService,
+        backupFiles: widget.backupFiles,
+        backupReminders: _backupReminders,
+        onBackupCreated: _refreshBackupReminder,
       ),
     ];
+    _refreshBackupReminder();
+  }
+
+  Future<void> _refreshBackupReminder() async {
+    final reminders = _backupReminders;
+    if (reminders == null) {
+      if (mounted && _showBackupReminder) {
+        setState(() => _showBackupReminder = false);
+      }
+      return;
+    }
+    try {
+      final items = await widget.wardrobe.getAll();
+      final settings = await reminders.getBackupReminderSettings();
+      final shouldShow =
+          !_backupReminderDismissed &&
+          BackupReminderPolicy.shouldShow(
+            settings: settings,
+            items: items,
+            now: DateTime.now(),
+          );
+      if (!mounted) {
+        return;
+      }
+      if (_showBackupReminder != shouldShow) {
+        setState(() => _showBackupReminder = shouldShow);
+      }
+    } catch (_) {
+      if (mounted && _showBackupReminder) {
+        setState(() => _showBackupReminder = false);
+      }
+    }
+  }
+
+  Future<void> _snoozeBackupReminder() async {
+    final reminders = _backupReminders;
+    if (reminders != null) {
+      try {
+        await reminders.snoozeBackupReminder(
+          DateTime.now().add(BackupReminderPolicy.snoozeDuration),
+        );
+      } catch (_) {
+        // Hiding the banner for this session still keeps the app usable.
+      }
+    }
+    if (mounted) {
+      setState(() => _showBackupReminder = false);
+    }
+  }
+
+  void _dismissBackupReminder() {
+    setState(() {
+      _backupReminderDismissed = true;
+      _showBackupReminder = false;
+    });
   }
 
   void _onStorageRecovered() {
@@ -180,7 +255,22 @@ class _RootShellState extends State<_RootShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _selectedIndex, children: _pages),
+      body: Column(
+        children: <Widget>[
+          if (_showBackupReminder)
+            BackupReminderBanner(
+              onSnooze: _snoozeBackupReminder,
+              onDismiss: _dismissBackupReminder,
+            ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: _showBackupReminder,
+              child: IndexedStack(index: _selectedIndex, children: _pages),
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: GlassBar(
         child: NavigationBar(
           backgroundColor: Colors.transparent,
@@ -189,6 +279,7 @@ class _RootShellState extends State<_RootShell> {
           selectedIndex: _selectedIndex,
           onDestinationSelected: (index) {
             setState(() => _selectedIndex = index);
+            _refreshBackupReminder();
           },
           destinations: const [
             NavigationDestination(

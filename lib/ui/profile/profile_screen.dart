@@ -1,5 +1,6 @@
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/backup_service.dart';
+import 'package:dressee/data/preferences/backup_reminder_repository.dart';
 import 'package:dressee/data/repositories/outfit_repository.dart';
 import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/domain/models/models.dart';
@@ -17,12 +18,16 @@ class ProfileScreen extends StatefulWidget {
     this.outfits,
     this.backupService,
     this.backupFiles,
+    this.backupReminders,
+    this.onBackupCreated,
   });
 
   final LibraryRepository library;
   final OutfitRepository? outfits;
   final BackupService? backupService;
   final BackupFileService? backupFiles;
+  final BackupReminderRepository? backupReminders;
+  final VoidCallback? onBackupCreated;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -94,6 +99,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final contents = await widget.backupService!.exportJson();
       final saved = await _backupFiles.exportBackup(contents);
+      if (saved) {
+        try {
+          await widget.backupReminders?.recordBackupCreated(DateTime.now());
+          widget.onBackupCreated?.call();
+        } catch (_) {
+          // A reminder bookkeeping failure must not hide the backup success.
+        }
+      }
       if (!mounted) return;
       _showBackupMessage(
         saved ? 'Резервная копия сохранена' : 'Не удалось сохранить файл',
