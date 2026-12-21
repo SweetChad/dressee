@@ -11,11 +11,19 @@ class ContextSelector extends StatefulWidget {
     required this.initial,
     required this.onChanged,
     this.onConfirmed,
+    this.isExpanded = false,
+    this.onToggleExpanded,
   });
 
   final OutfitContext initial;
   final ValueChanged<OutfitContext> onChanged;
   final ValueChanged<OutfitContext>? onConfirmed;
+
+  /// Whether the host screen currently shows the panel expanded.
+  final bool isExpanded;
+
+  /// When provided, the header shows an expand/collapse control.
+  final VoidCallback? onToggleExpanded;
 
   @override
   State<ContextSelector> createState() => _ContextSelectorState();
@@ -91,15 +99,42 @@ class _ContextSelectorState extends State<ContextSelector> {
             AppSpacing.xs,
             0,
           ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Подбор образа',
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: AppColors.textPrimary,
-                fontWeight: FontWeight.w600,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Подбор образа',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-            ),
+              if (widget.onToggleExpanded != null)
+                IconButton(
+                  key: const Key('context-expand'),
+                  onPressed: widget.onToggleExpanded,
+                  tooltip: widget.isExpanded
+                      ? 'Свернуть подбор образа'
+                      : 'Развернуть подбор образа',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 20,
+                    height: 20,
+                  ),
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(20, 20),
+                    padding: EdgeInsets.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
+                    widget.isExpanded
+                        ? Icons.expand_less
+                        : Icons.expand_more,
+                    size: 18,
+                  ),
+                ),
+            ],
           ),
         ),
         Expanded(

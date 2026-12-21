@@ -45,7 +45,7 @@ class LooksScreen extends StatefulWidget {
 }
 
 class _LooksScreenState extends State<LooksScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late OutfitContext _context;
   List<Recommendation>? _recommendations;
   Map<String, String> _itemNames = const <String, String>{};
@@ -58,7 +58,13 @@ class _LooksScreenState extends State<LooksScreen>
     value: 1,
     duration: const Duration(milliseconds: 200),
   );
+  late final AnimationController _expandAnim = AnimationController(
+    vsync: this,
+    value: 0,
+    duration: const Duration(milliseconds: 200),
+  );
   bool _menuVisible = true;
+  bool _panelExpanded = false;
   double? _lastListPixels;
   double _downAccum = 0;
   double _upAccum = 0;
@@ -71,6 +77,7 @@ class _LooksScreenState extends State<LooksScreen>
     super.initState();
     _context = widget.initialContext;
     _menuAnim.addListener(_onMenuAnimTick);
+    _expandAnim.addListener(_onExpandAnimTick);
     _load();
   }
 
@@ -78,12 +85,25 @@ class _LooksScreenState extends State<LooksScreen>
   void dispose() {
     _menuAnim.removeListener(_onMenuAnimTick);
     _menuAnim.dispose();
+    _expandAnim.removeListener(_onExpandAnimTick);
+    _expandAnim.dispose();
     super.dispose();
   }
 
   /// Rebuilds the scaffold on every animation tick so [SlideAwayBar]'s
   /// animated `preferredSize` re-flows the body smoothly while hiding.
   void _onMenuAnimTick() => setState(() {});
+
+  void _onExpandAnimTick() => setState(() {});
+
+  void _togglePanelExpanded() {
+    final expanded = !_panelExpanded;
+    setState(() => _panelExpanded = expanded);
+    _expandAnim.animateTo(
+      expanded ? 1 : 0,
+      curve: Curves.easeOutCubic,
+    );
+  }
 
   void _setMenuVisible(bool visible) {
     if (visible == _menuVisible) {
@@ -395,25 +415,48 @@ class _LooksScreenState extends State<LooksScreen>
           ],
         ),
       ),
-      body: Column(
-        children: <Widget>[
-          Flexible(
-              flex: 2,
-            child: ContextSelector(
-              initial: _context,
-              onChanged: _onContextChanged,
-              onConfirmed: _onContextConfirmed,
-            ),
-          ),
-          const Divider(),
-          Expanded(
-            flex: 8,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: _onListScroll,
-              child: _buildContent(),
-            ),
-          ),
-        ],
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final panelTargetHeight =
+              constraints.maxHeight * (0.2 + 0.45 * _expandAnim.value);
+          final panelHeight = panelTargetHeight * _menuAnim.value;
+          return Column(
+            children: <Widget>[
+              SizedBox(
+                key: const Key('looks-context-panel'),
+                width: double.infinity,
+                height: panelHeight,
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: panelTargetHeight,
+                    maxHeight: panelTargetHeight,
+                    child: Column(
+                      children: <Widget>[
+                        Expanded(
+                          child: ContextSelector(
+                            initial: _context,
+                            onChanged: _onContextChanged,
+                            onConfirmed: _onContextConfirmed,
+                            isExpanded: _panelExpanded,
+                            onToggleExpanded: _togglePanelExpanded,
+                          ),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onListScroll,
+                  child: _buildContent(),
+                ),
+              ),
+            ],
+          );
+        },
       ),
       ),
     );

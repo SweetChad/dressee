@@ -1,7 +1,6 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
-import 'package:dressee/ui/context/context_selector.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -126,15 +125,12 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         ),
         body: Column(
           children: <Widget>[
-            Flexible(
-              flex: 2,
-              child: ContextSelector(
-                initial: _context,
-                onChanged: _onContextChanged,
-              ),
+            _EvaluationContextBar(
+              initial: _context,
+              onChanged: _onContextChanged,
             ),
             const Divider(),
-            Expanded(flex: 8, child: _buildContent()),
+            Expanded(child: _buildContent()),
           ],
         ),
       ),
@@ -253,5 +249,163 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         ],
       ],
     );
+  }
+}
+
+/// Compact season/weather bar for the Evaluation tab.
+///
+/// Mirrors the context selector's chips without the Looks panel header, so
+/// the manual context control is not duplicated between the two tabs.
+class _EvaluationContextBar extends StatefulWidget {
+  const _EvaluationContextBar({
+    required this.initial,
+    required this.onChanged,
+  });
+
+  final OutfitContext initial;
+  final ValueChanged<OutfitContext> onChanged;
+
+  @override
+  State<_EvaluationContextBar> createState() => _EvaluationContextBarState();
+}
+
+class _EvaluationContextBarState extends State<_EvaluationContextBar> {
+  late OutfitContext _context;
+
+  @override
+  void initState() {
+    super.initState();
+    _context = widget.initial;
+    if (!_allowedWeathers(_context.season).contains(_context.weather)) {
+      _context = _context.copyWith(weather: Weather.cloudy);
+    }
+  }
+
+  void _update(OutfitContext next) {
+    var fixed = next;
+    if (!_allowedWeathers(fixed.season).contains(fixed.weather)) {
+      fixed = fixed.copyWith(weather: Weather.cloudy);
+    }
+    setState(() => _context = fixed);
+    widget.onChanged(fixed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      key: const Key('evaluation-context'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.sm,
+        AppSpacing.xs,
+        AppSpacing.sm,
+        AppSpacing.xs,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              for (final season in Season.values)
+                _buildChip(
+                  key: Key('season-${season.name}'),
+                  label: _seasonLabel(season),
+                  selected: _context.season == season,
+                  onTap: () => _update(_context.copyWith(season: season)),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              for (final weather in _allowedWeathers(_context.season))
+                _buildChip(
+                  key: Key('weather-${weather.name}'),
+                  label: _weatherLabel(weather),
+                  selected: _context.weather == weather,
+                  onTap: () => _update(_context.copyWith(weather: weather)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip({
+    required Key key,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ChoiceChip(
+      key: key,
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+      showCheckmark: false,
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      selectedColor: AppColors.accent,
+      backgroundColor: AppColors.surface,
+      labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: selected ? AppColors.surface : AppColors.textPrimary,
+          ),
+      side: BorderSide(color: selected ? AppColors.accent : AppColors.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+      ),
+    );
+  }
+
+  static List<Weather> _allowedWeathers(Season season) {
+    switch (season) {
+      case Season.summer:
+        return [
+          for (final weather in Weather.values)
+            if (weather != Weather.snow) weather,
+        ];
+      case Season.winter:
+        return [
+          for (final weather in Weather.values)
+            if (weather != Weather.hot) weather,
+        ];
+      case Season.spring:
+      case Season.autumn:
+        return Weather.values;
+    }
+  }
+
+  static String _seasonLabel(Season season) {
+    switch (season) {
+      case Season.winter:
+        return 'Зима';
+      case Season.spring:
+        return 'Весна';
+      case Season.summer:
+        return 'Лето';
+      case Season.autumn:
+        return 'Осень';
+    }
+  }
+
+  static String _weatherLabel(Weather weather) {
+    switch (weather) {
+      case Weather.sunny:
+        return 'Солнечно';
+      case Weather.cloudy:
+        return 'Облачно';
+      case Weather.rain:
+        return 'Дождь';
+      case Weather.snow:
+        return 'Снег';
+      case Weather.hot:
+        return 'Жарко';
+      case Weather.cold:
+        return 'Холодно';
+    }
   }
 }
