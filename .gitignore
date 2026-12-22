@@ -51,3 +51,13 @@ app.*.map.json
 
 # Локальные сборки для теста (dist/dressee-latest.apk, dist/web)
 /dist/
+
+# Android signing & local config
+/android/key.properties
+/android/local.properties
+*.jks
+*.keystore
+
+# Release artifacts
+/*.apk
+/*.aab

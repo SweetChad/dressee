@@ -1,6 +1,7 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -28,6 +29,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   StyleEvaluation? _evaluation;
   bool _loading = true;
   bool _saved = false;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -90,26 +92,39 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   }
 
   Future<void> _onSave() async {
-    if (_saved || _evaluation == null) {
+    if (_saving || _saved || _evaluation == null) {
       return;
     }
-    _saved = true;
+    setState(() => _saving = true);
     final now = DateTime.now();
-    await widget.outfits.save(
-      Outfit(
-        id: 'outfit-${now.microsecondsSinceEpoch}',
-        name: 'Мой образ',
-        itemIds: [for (final item in _chosen) item.id],
-        context: _context,
-        createdAt: now,
-      ),
-    );
-    if (!mounted) {
-      return;
+    try {
+      await widget.outfits.save(
+        Outfit(
+          id: newEntityId('outfit'),
+          name: 'Мой образ',
+          itemIds: [for (final item in _chosen) item.id],
+          context: _context,
+          createdAt: now,
+        ),
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saved = true);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось сохранить образ')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
-    setState(() {});
   }
 
   static String _verdict(StyleEvaluation evaluation) {
@@ -248,7 +263,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
             width: double.infinity,
             child: ElevatedButton(
               key: const Key('save-look-button'),
-              onPressed: _saved ? null : _onSave,
+              onPressed: _saved || _saving ? null : _onSave,
               child: const Text('Сохранить как образ'),
             ),
           ),

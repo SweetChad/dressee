@@ -80,7 +80,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _removeFavorite(String outfitId) async {
-    await widget.library.removeFavorite(outfitId);
+    try {
+      await widget.library.removeFavorite(outfitId);
+    } catch (_) {
+      if (mounted) {
+        _showBackupMessage('Не удалось удалить из избранного');
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }
@@ -88,7 +95,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _clearHistory() async {
-    await widget.library.clearHistory();
+    try {
+      await widget.library.clearHistory();
+    } catch (_) {
+      if (mounted) {
+        _showBackupMessage('Не удалось очистить историю');
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }

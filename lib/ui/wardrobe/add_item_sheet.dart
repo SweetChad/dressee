@@ -1,5 +1,6 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
@@ -220,7 +221,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
     final WardrobeItem item;
     try {
       item = WardrobeItem(
-        id: existing?.id ?? 'item-${now.microsecondsSinceEpoch}',
+        id: existing?.id ?? newEntityId('item'),
         name: name,
         category: _category,
         colors: colors!,

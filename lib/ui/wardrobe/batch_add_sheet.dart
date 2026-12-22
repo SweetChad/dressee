@@ -1,5 +1,6 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -194,7 +195,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     final items = <WardrobeItem>[
       for (var index = 0; index < _drafts.length; index++)
         WardrobeItem(
-          id: 'batch-${now.microsecondsSinceEpoch}-$index',
+          id: newEntityId('batch'),
           name: _drafts[index].name.text.trim(),
           category: _drafts[index].category,
           colors: colors[index],

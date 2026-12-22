@@ -5,6 +5,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/share/outfit_share_payload.dart';
 import 'package:dressee/services/share/share_service.dart';
 import 'package:dressee/ui/context/context_selector.dart';
@@ -212,7 +213,7 @@ class _LooksScreenState extends State<LooksScreen>
       }
     }
     final outfit = Outfit(
-      id: 'generated-${now.microsecondsSinceEpoch}',
+      id: newEntityId('generated'),
       name: 'Новый образ',
       itemIds: recommendation.itemIds,
       context: _context,
@@ -304,17 +305,26 @@ class _LooksScreenState extends State<LooksScreen>
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final now = DateTime.now();
-    final outfit = await _resolveOutfit(recommendation, now);
-    final favorite = outfit.copyWith(favorite: true);
-    await widget.recommendationService.outfits.save(favorite);
-    await library.addFavorite(favorite);
-    if (!mounted) {
-      return;
+    try {
+      final now = DateTime.now();
+      final outfit = await _resolveOutfit(recommendation, now);
+      final favorite = outfit.copyWith(favorite: true);
+      await widget.recommendationService.outfits.save(favorite);
+      await library.addFavorite(favorite);
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Добавлено в избранное')),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось добавить в избранное')),
+      );
     }
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Добавлено в избранное')),
-    );
   }
 
   Future<void> _addToHistory(Recommendation recommendation) async {
@@ -323,15 +333,24 @@ class _LooksScreenState extends State<LooksScreen>
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final now = DateTime.now();
-    final outfit = await _resolveOutfit(recommendation, now);
-    await library.addToHistory(outfit, now);
-    if (!mounted) {
-      return;
+    try {
+      final now = DateTime.now();
+      final outfit = await _resolveOutfit(recommendation, now);
+      await library.addToHistory(outfit, now);
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Добавлено в историю')),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось добавить в историю')),
+      );
     }
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Добавлено в историю')),
-    );
   }
 
   Future<void> _share(Recommendation recommendation) async {
@@ -340,15 +359,24 @@ class _LooksScreenState extends State<LooksScreen>
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final outfit = await _resolveOutfit(recommendation, DateTime.now());
-    final payload = buildOutfitSharePayload(outfit);
-    final result = await shareService.share(payload);
-    if (!mounted) {
-      return;
+    try {
+      final outfit = await _resolveOutfit(recommendation, DateTime.now());
+      final payload = buildOutfitSharePayload(outfit);
+      final result = await shareService.share(payload);
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(result.message ?? 'Не удалось поделиться')),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Не удалось поделиться')),
+      );
     }
-    messenger.showSnackBar(
-      SnackBar(content: Text(result.message ?? 'Не удалось поделиться')),
-    );
   }
 
   Future<void> _setVerdict(
@@ -698,20 +726,11 @@ class _LookCard extends StatelessWidget {
                   ],
                 ),
               ],
-            const _ReferenceSlot(),
           ],
         ),
       ),
     );
   }
-}
-
-/// Placeholder for the F8 reference images; renders nothing until wired.
-class _ReferenceSlot extends StatelessWidget {
-  const _ReferenceSlot();
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _LooksEmptyState extends StatelessWidget {

@@ -8,11 +8,12 @@ plugins {
 }
 
 // Release signing: android/key.properties (gitignored) points at a local
-// keystore. When it is missing, the release build falls back to the debug
-// key so `flutter run --release` still works for other developers.
+// keystore. Release builds without it fail unless explicitly allowed with
+// -PallowDebugReleaseSigning=true.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
@@ -27,7 +28,6 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.dressee.dressee"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -42,7 +42,7 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasReleaseKeystore) {
             create("release") {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
@@ -54,11 +54,24 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+    }
+}
+
+if (!hasReleaseKeystore && !project.hasProperty("allowDebugReleaseSigning")) {
+    tasks.matching {
+        it.name == "assembleRelease" || it.name == "bundleRelease"
+    }.configureEach {
+        doFirst {
+            throw GradleException(
+                "android/key.properties is missing: release signing is required. " +
+                    "Provide the keystore or pass -PallowDebugReleaseSigning=true explicitly."
+            )
         }
     }
 }

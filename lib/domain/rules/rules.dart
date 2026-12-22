@@ -178,25 +178,92 @@ class ColorRule implements StyleRule {
 
   @override
   RuleViolation? evaluate(List<WardrobeItem> items, OutfitContext context) {
-    final accents = <String>{};
+    final clusters = <_Rgb>[];
     for (final item in items) {
       for (final color in item.colors) {
-        final normalized = color.toUpperCase();
-        if (!_neutralColors.contains(normalized)) {
-          accents.add(normalized);
+        if (_isNeutralColor(color)) {
+          continue;
+        }
+        final rgb = _parseRgb(color);
+        if (rgb == null) {
+          continue;
+        }
+        final isKnown = clusters.any(
+          (center) =>
+              center.distanceTo(rgb) <=
+              _sameAccentDistance * _sameAccentDistance,
+        );
+        if (!isKnown) {
+          clusters.add(rgb);
         }
       }
     }
-    if (accents.length <= 2) {
+    if (clusters.length <= 2) {
       return null;
     }
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.warning,
       message:
-          'Слишком много акцентных цветов (${accents.length}). Используйте '
+          'Слишком много акцентных цветов (${clusters.length}). Используйте '
           'не больше двух цветов, кроме нейтральных.',
     );
+  }
+}
+
+/// RGB distance below which two accent colors are treated as the same hue.
+const double _sameAccentDistance = 60;
+
+bool _isNeutralColor(String hex) {
+  final normalized = hex.toUpperCase();
+  if (_neutralColors.contains(normalized)) {
+    return true;
+  }
+  final rgb = _parseRgb(normalized);
+  if (rgb == null) {
+    return true;
+  }
+  final maxChannel = [rgb.r, rgb.g, rgb.b]
+      .reduce((a, b) => a > b ? a : b)
+      .toDouble();
+  final minChannel = [rgb.r, rgb.g, rgb.b]
+      .reduce((a, b) => a < b ? a : b)
+      .toDouble();
+  final lightness = (maxChannel + minChannel) / 2 / 255;
+  final delta = maxChannel - minChannel;
+  final saturation = delta == 0
+      ? 0.0
+      : delta /
+            (lightness <= 0.5
+                ? maxChannel + minChannel
+                : 510 - maxChannel - minChannel);
+  return saturation < 0.15 || lightness < 0.12 || lightness > 0.90;
+}
+
+_Rgb? _parseRgb(String hex) {
+  if (!RegExp(r'^#[0-9A-Fa-f]{6}$').hasMatch(hex)) {
+    return null;
+  }
+  final value = int.parse(hex.substring(1), radix: 16);
+  return _Rgb(
+    (value >> 16) & 0xFF,
+    (value >> 8) & 0xFF,
+    value & 0xFF,
+  );
+}
+
+class _Rgb {
+  const _Rgb(this.r, this.g, this.b);
+
+  final int r;
+  final int g;
+  final int b;
+
+  double distanceTo(_Rgb other) {
+    final dr = (r - other.r).toDouble();
+    final dg = (g - other.g).toDouble();
+    final db = (b - other.b).toDouble();
+    return dr * dr + dg * dg + db * db;
   }
 }
 

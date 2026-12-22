@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/rules.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
@@ -50,7 +52,11 @@ class RecommendationEngine {
     final itemsById = <String, WardrobeItem>{
       for (final item in wardrobe) item.id: item,
     };
-    final weights = _FeedbackWeights.from(feedback, itemsById);
+    final weights = _FeedbackWeights.from(
+      feedback,
+      itemsById,
+      effectiveNow,
+    );
 
     final candidates = <_Candidate>[];
     final seenKeys = <String>{};
@@ -221,41 +227,72 @@ class RecommendationEngine {
       }
     }
 
+    final seasonalTops = _seasonFirst(tops, context);
+    final seasonalBottoms = _seasonFirst(bottoms, context);
+    final seasonalDresses = _seasonFirst(dresses, context);
+    final seasonalShoes = _seasonFirst(shoes, context);
+    final seasonalOuterwear = _seasonFirst(outerwear, context);
+    final seasonalOptionals = _seasonFirst(optionals, context);
+
     final bases = <List<WardrobeItem>>[];
-    for (final dress in dresses) {
-      for (final shoe in shoes) {
+    for (final dress in seasonalDresses) {
+      for (final shoe in seasonalShoes) {
         bases.add([dress, shoe]);
       }
     }
-    for (final top in tops) {
-      for (final bottom in bottoms) {
-        for (final shoe in shoes) {
+    for (final top in seasonalTops) {
+      for (final bottom in seasonalBottoms) {
+        for (final shoe in seasonalShoes) {
           bases.add([top, bottom, shoe]);
         }
       }
     }
 
-    final layers = _needsOuterwear(context.weather) && outerwear.isNotEmpty
-        ? outerwear
+    final layers =
+        _needsOuterwear(context.weather) && seasonalOuterwear.isNotEmpty
+        ? seasonalOuterwear
         : const <WardrobeItem?>[null];
     var emitted = 0;
     for (final base in bases) {
       for (final layer in layers) {
         final complete = layer == null ? base : [...base, layer];
-        if (emitted >= maxCandidates) {
-          return;
-        }
-        yield complete;
-        emitted++;
-        for (final optional in optionals) {
+        if (!_isSeasonExcluded(complete, context)) {
           if (emitted >= maxCandidates) {
             return;
           }
-          yield [...complete, optional];
+          yield complete;
+          emitted++;
+        }
+        for (final optional in seasonalOptionals) {
+          final withOptional = [...complete, optional];
+          if (_isSeasonExcluded(withOptional, context)) {
+            continue;
+          }
+          if (emitted >= maxCandidates) {
+            return;
+          }
+          yield withOptional;
           emitted++;
         }
       }
     }
+  }
+
+  /// Stable partition that puts items suitable for the context season first.
+  List<WardrobeItem> _seasonFirst(
+    List<WardrobeItem> items,
+    OutfitContext context,
+  ) {
+    final inSeason = <WardrobeItem>[];
+    final outOfSeason = <WardrobeItem>[];
+    for (final item in items) {
+      if (item.seasons.contains(context.season)) {
+        inSeason.add(item);
+      } else {
+        outOfSeason.add(item);
+      }
+    }
+    return <WardrobeItem>[...inSeason, ...outOfSeason];
   }
 
   bool _needsOuterwear(Weather weather) =>
@@ -355,20 +392,45 @@ class _Candidate {
 }
 
 class _FeedbackWeights {
-  _FeedbackWeights(this._verdicts, this._itemWeights, this._colorWeights);
+  _FeedbackWeights(
+    this._verdicts,
+    this._verdictWeights,
+    this._itemWeights,
+    this._colorWeights,
+  );
+
+  static const int maxInfluence = 30;
+  static const double _halfLifeDays = 90;
 
   factory _FeedbackWeights.from(
     List<OutfitFeedback> feedback,
     Map<String, WardrobeItem> itemsById,
+    DateTime now,
   ) {
     final verdicts = <String, OutfitVerdict>{};
-    final itemWeights = <String, int>{};
-    final colorWeights = <String, int>{};
+    final verdictWeights = <String, double>{};
+    final itemWeights = <String, double>{};
+    final colorWeights = <String, double>{};
     for (final entry in feedback) {
       verdicts[entry.combinationKey] = entry.verdict;
-      final delta = entry.verdict == OutfitVerdict.like ? 1 : -1;
+      final ageDays = now.difference(entry.updatedAt).inMinutes / (60 * 24);
+      final decay = ageDays <= 0
+          ? 1.0
+          : math.pow(0.5, ageDays / _halfLifeDays).toDouble();
+      final direction = entry.verdict == OutfitVerdict.like ? 1.0 : -1.0;
+      final weighted = direction * decay;
+      final baseVerdict = entry.verdict == OutfitVerdict.like ? 12.0 : -25.0;
+      verdictWeights.update(
+        entry.combinationKey,
+        (value) => value + baseVerdict * decay,
+        ifAbsent: () => baseVerdict * decay,
+      );
       for (final id in entry.itemIds) {
-        itemWeights.update(id, (value) => value + delta, ifAbsent: () => delta);
+        itemWeights.update(
+          id,
+          (value) => value + weighted,
+          ifAbsent: () => weighted,
+        );
         final item = itemsById[id];
         if (item == null) {
           continue;
@@ -377,37 +439,37 @@ class _FeedbackWeights {
           final normalized = color.toUpperCase();
           colorWeights.update(
             normalized,
-            (value) => value + delta,
-            ifAbsent: () => delta,
+            (value) => value + weighted,
+            ifAbsent: () => weighted,
           );
         }
       }
     }
-    return _FeedbackWeights(verdicts, itemWeights, colorWeights);
+    return _FeedbackWeights(
+      verdicts,
+      verdictWeights,
+      itemWeights,
+      colorWeights,
+    );
   }
 
   final Map<String, OutfitVerdict> _verdicts;
-  final Map<String, int> _itemWeights;
-  final Map<String, int> _colorWeights;
+  final Map<String, double> _verdictWeights;
+  final Map<String, double> _itemWeights;
+  final Map<String, double> _colorWeights;
 
   OutfitVerdict? verdictFor(String key) => _verdicts[key];
 
   int deltaFor({required String key, required List<WardrobeItem> items}) {
-    var delta = 0;
-    switch (_verdicts[key]) {
-      case OutfitVerdict.like:
-        delta += 12;
-      case OutfitVerdict.dislike:
-        delta -= 25;
-      case null:
-        break;
-    }
+    var delta = _verdictWeights[key] ?? 0;
     for (final item in items) {
       delta += 2 * (_itemWeights[item.id] ?? 0);
       for (final color in item.colors) {
         delta += _colorWeights[color.toUpperCase()] ?? 0;
       }
     }
-    return delta;
+    return delta
+        .round()
+        .clamp(-maxInfluence, maxInfluence);
   }
 }

@@ -1,5 +1,6 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -104,7 +105,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
 
     final now = DateTime.now();
     final outfit = Outfit(
-      id: 'outfit-${now.microsecondsSinceEpoch}',
+      id: newEntityId('outfit'),
       name: name,
       itemIds: <String>[
         for (final item in widget.items)
