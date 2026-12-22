@@ -36,14 +36,24 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   }
 
   Future<void> _load() async {
-    final items = await widget.wardrobe.getAll();
-    if (!mounted) {
-      return;
+    try {
+      final items = await widget.wardrobe.getAll();
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items = items;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items = const <WardrobeItem>[];
+        _loading = false;
+      });
     }
-    setState(() {
-      _items = items;
-      _loading = false;
-    });
   }
 
   void _onContextChanged(OutfitContext next) {
@@ -97,9 +107,8 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Образ сохранён')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
     setState(() {});
   }
 
@@ -150,10 +159,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
     }
     if (_items.isEmpty) {
       return const Center(
-        child: Text(
-          key: Key('evaluation-empty'),
-          'В гардеробе пока нет вещей',
-        ),
+        child: Text(key: Key('evaluation-empty'), 'В гардеробе пока нет вещей'),
       );
     }
     final evaluation = _evaluation;
@@ -257,10 +263,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
 /// Mirrors the context selector's chips without the Looks panel header, so
 /// the manual context control is not duplicated between the two tabs.
 class _EvaluationContextBar extends StatefulWidget {
-  const _EvaluationContextBar({
-    required this.initial,
-    required this.onChanged,
-  });
+  const _EvaluationContextBar({required this.initial, required this.onChanged});
 
   final OutfitContext initial;
   final ValueChanged<OutfitContext> onChanged;
@@ -352,8 +355,8 @@ class _EvaluationContextBarState extends State<_EvaluationContextBar> {
       selectedColor: AppColors.accent,
       backgroundColor: AppColors.surface,
       labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: selected ? AppColors.surface : AppColors.textPrimary,
-          ),
+        color: selected ? AppColors.surface : AppColors.textPrimary,
+      ),
       side: BorderSide(color: selected ? AppColors.accent : AppColors.border),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),

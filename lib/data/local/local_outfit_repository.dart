@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dressee/domain/models/models.dart';
 
 import '../repositories/outfit_repository.dart';
+import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
 
@@ -12,17 +13,18 @@ import 'local_write_queue.dart';
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
 class LocalOutfitRepository implements OutfitRepository {
-  LocalOutfitRepository({required this.storage});
+  LocalOutfitRepository({required this.storage, this.schemaNotices});
 
   static const String storageKey = 'dressee.outfits.v1';
 
   final LocalStorage storage;
+  final SchemaVersionNotifier? schemaNotices;
 
   @override
   Future<List<Outfit>> getAll() {
     return runLocalWrite(storage, storageKey, () async {
-      final outfits = await _load();
-      final sorted = outfits.values.toList()
+      final data = await _load();
+      final sorted = data.outfits.values.toList()
         ..sort((a, b) {
           final byDate = a.createdAt.compareTo(b.createdAt);
           return byDate != 0 ? byDate : a.id.compareTo(b.id);
@@ -34,71 +36,96 @@ class LocalOutfitRepository implements OutfitRepository {
   @override
   Future<Outfit?> getById(String id) {
     return runLocalWrite(storage, storageKey, () async {
-      return (await _load())[id];
+      return (await _load()).outfits[id];
     });
   }
 
   @override
   Future<void> save(Outfit outfit) {
     return runLocalWrite(storage, storageKey, () async {
-      final outfits = await _load();
-      outfits[outfit.id] = outfit;
-      await _persist(outfits);
+      final data = await _load();
+      data.outfits[outfit.id] = outfit;
+      await _persist(data);
     });
   }
 
   @override
   Future<void> delete(String id) {
     return runLocalWrite(storage, storageKey, () async {
-      final outfits = await _load();
-      if (outfits.remove(id) == null) {
+      final data = await _load();
+      if (data.outfits.remove(id) == null) {
         return;
       }
-      await _persist(outfits);
+      data.rawRecords.remove(id);
+      await _persist(data);
     });
   }
 
   @override
   Future<void> markShown(String id, DateTime shownAt) {
     return runLocalWrite(storage, storageKey, () async {
-      final outfits = await _load();
-      final outfit = outfits[id];
+      final data = await _load();
+      final outfit = data.outfits[id];
       if (outfit == null) {
         throw StateError('Outfit with id "$id" was not found');
       }
-      outfits[id] = outfit.copyWith(lastShownAt: shownAt);
-      await _persist(outfits);
+      data.outfits[id] = outfit.copyWith(lastShownAt: shownAt);
+      await _persist(data);
     });
   }
 
-  Future<Map<String, Outfit>> _load() async {
-    final raw = await storage.read(storageKey);
-    if (raw == null) {
-      return <String, Outfit>{};
-    }
+  Future<_OutfitData> _load() async {
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        return <String, Outfit>{};
+      final decoded = await LocalDataMigrations.loadCurrent(
+        storage: storage,
+        key: storageKey,
+        listDataset: true,
+        migrations: LocalDataMigrations.listMigrations,
+        notifier: schemaNotices,
+      );
+      if (decoded == null) {
+        return _OutfitData();
       }
-      final outfits = <String, Outfit>{};
-      for (final element in decoded) {
+      final rawOutfits = decoded[LocalDataMigrations.itemsField];
+      if (rawOutfits is! List) {
+        return _OutfitData();
+      }
+      final data = _OutfitData();
+      for (final element in rawOutfits) {
         if (element is! Map) {
-          return <String, Outfit>{};
+          return _OutfitData();
         }
-        final outfit = Outfit.fromJson(Map<String, dynamic>.from(element));
-        outfits[outfit.id] = outfit;
+        final raw = Map<String, dynamic>.from(element);
+        final outfit = Outfit.fromJson(raw);
+        data.outfits[outfit.id] = outfit;
+        data.rawRecords[outfit.id] = raw;
       }
-      return outfits;
+      return data;
+    } on UnsupportedSchemaVersionException {
+      rethrow;
     } catch (_) {
-      return <String, Outfit>{};
+      return _OutfitData();
     }
   }
 
-  Future<void> _persist(Map<String, Outfit> outfits) async {
-    final encoded = jsonEncode(
-      outfits.values.map((outfit) => outfit.toJson()).toList(),
-    );
+  Future<void> _persist(_OutfitData data) async {
+    final records = data.outfits.values
+        .map((outfit) {
+          final raw = data.rawRecords[outfit.id];
+          final json = outfit.toJson();
+          return raw == null ? json : <String, dynamic>{...raw, ...json};
+        })
+        .toList(growable: false);
+    final encoded = jsonEncode(<String, dynamic>{
+      LocalDataMigrations.versionField: LocalDataMigrations.currentVersion,
+      LocalDataMigrations.itemsField: records,
+    });
     await storage.write(storageKey, encoded);
   }
+}
+
+class _OutfitData {
+  final Map<String, Outfit> outfits = <String, Outfit>{};
+  final Map<String, Map<String, dynamic>> rawRecords =
+      <String, Map<String, dynamic>>{};
 }

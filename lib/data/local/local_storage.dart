@@ -10,6 +10,13 @@ abstract interface class LocalStorage {
   Future<void> delete(String key);
 }
 
+/// Optional capability for storages that can keep a copy of the original
+/// value next to it while migrating data to a newer schema.
+abstract interface class MigrationBackupLocalStorage implements LocalStorage {
+  /// Writes [value] as the pre-migration copy for [key].
+  Future<void> writePremigrateBackup(String key, String value);
+}
+
 /// Optional capability for storages that keep a backup copy of JSON values.
 abstract interface class RecoverableLocalStorage implements LocalStorage {
   /// Registers a callback fired once when a damaged value is restored from

@@ -17,7 +17,10 @@ import 'local_storage.dart';
 /// the local barrel nor referenced by the shared repositories; that keeps web
 /// builds free of `dart:io`.
 class FileLocalStorage
-    implements RecoverableLocalStorage, TransactionalLocalStorage {
+    implements
+        RecoverableLocalStorage,
+        TransactionalLocalStorage,
+        MigrationBackupLocalStorage {
   FileLocalStorage(String directoryPath)
     : _directory = Directory(directoryPath) {
     _directory.createSync(recursive: true);
@@ -254,6 +257,19 @@ class FileLocalStorage
       }
 
       await temporary.rename(file.path);
+    } catch (_) {
+      await _deleteIfExists(temporary);
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> writePremigrateBackup(String key, String value) async {
+    final target = File('${_fileFor(key).path}.premigrate');
+    final temporary = File('${target.path}.tmp');
+    try {
+      await temporary.writeAsString(value, flush: true);
+      await temporary.rename(target.path);
     } catch (_) {
       await _deleteIfExists(temporary);
       rethrow;

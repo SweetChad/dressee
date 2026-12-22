@@ -4,6 +4,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 
 import '../library/library.dart';
+import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
 import 'backup_photo_codec.dart';
@@ -196,6 +197,28 @@ class BackupService {
         : null;
 
     await withKeyLocks(0, () async {
+      for (final key in LocalBackupKeys.all) {
+        final raw = await storage.read(key);
+        if (raw == null) {
+          continue;
+        }
+        Object? decoded;
+        try {
+          decoded = jsonDecode(raw);
+        } catch (_) {
+          // Corrupt values are intentionally replaceable by an import.
+          continue;
+        }
+        if (decoded is Map) {
+          final version = decoded[LocalDataMigrations.versionField];
+          if (version is int &&
+              version > LocalDataMigrations.currentVersion) {
+            throw const FormatException(
+              'Данные созданы более новой версией приложения',
+            );
+          }
+        }
+      }
       if (transactional != null) {
         await transactional.beginImportSnapshot(LocalBackupKeys.all);
         try {
@@ -405,10 +428,25 @@ class BackupService {
       return <T>[];
     }
     final decoded = jsonDecode(raw);
-    if (decoded is! List) {
+    final List<dynamic> items;
+    if (decoded is List) {
+      items = decoded;
+    } else if (decoded is Map) {
+      final version = decoded[LocalDataMigrations.versionField];
+      if (version is int && version > LocalDataMigrations.currentVersion) {
+        throw const FormatException(
+          'Данные созданы более новой версией приложения',
+        );
+      }
+      final rawItems = decoded[LocalDataMigrations.itemsField];
+      if (version != LocalDataMigrations.currentVersion || rawItems is! List) {
+        throw const FormatException('Локальные данные повреждены');
+      }
+      items = rawItems;
+    } else {
       throw const FormatException('Локальные данные повреждены');
     }
-    return decoded.map((element) {
+    return items.map((element) {
       if (element is! Map) {
         throw const FormatException('Локальная запись повреждена');
       }
@@ -425,6 +463,15 @@ class BackupService {
       throw const FormatException('Локальная библиотека повреждена');
     }
     final data = Map<String, dynamic>.from(decoded);
+    final version = data[LocalDataMigrations.versionField];
+    if (version is int && version > LocalDataMigrations.currentVersion) {
+      throw const FormatException(
+        'Данные созданы более новой версией приложения',
+      );
+    }
+    if (version != null && version != LocalDataMigrations.currentVersion) {
+      throw const FormatException('Локальная библиотека повреждена');
+    }
     final rawFavorites = data['favorites'];
     final rawHistory = data['history'];
     if (rawFavorites is! List || rawHistory is! List) {

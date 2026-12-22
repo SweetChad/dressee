@@ -20,16 +20,30 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final storage = await createPlatformLocalStorage();
   final photoStorage = await createPlatformPhotoStorage();
+  final schemaNotices = SchemaVersionNotifier();
   runApp(
     DresseeApp(
-      wardrobe: LocalWardrobeRepository(storage: storage),
-      outfits: LocalOutfitRepository(storage: storage),
-      library: LocalLibraryRepository(storage: storage),
+      wardrobe: LocalWardrobeRepository(
+        storage: storage,
+        schemaNotices: schemaNotices,
+      ),
+      outfits: LocalOutfitRepository(
+        storage: storage,
+        schemaNotices: schemaNotices,
+      ),
+      library: LocalLibraryRepository(
+        storage: storage,
+        schemaNotices: schemaNotices,
+      ),
       photoStorage: photoStorage,
-      preferences: LocalPreferenceRepository(storage: storage),
+      preferences: LocalPreferenceRepository(
+        storage: storage,
+        schemaNotices: schemaNotices,
+      ),
       backupService: BackupService(storage: storage),
       recognition: LocalRecognitionService(),
       storage: storage,
+      schemaNotices: schemaNotices,
     ),
   );
 }
@@ -47,6 +61,7 @@ class DresseeApp extends StatelessWidget {
     this.backupFiles,
     this.recognition,
     this.storage,
+    this.schemaNotices,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
@@ -64,6 +79,7 @@ class DresseeApp extends StatelessWidget {
   final BackupFileService? backupFiles;
   final RecognitionService? recognition;
   final LocalStorage? storage;
+  final SchemaVersionNotifier? schemaNotices;
 
   @override
   Widget build(BuildContext context) {
@@ -84,6 +100,7 @@ class DresseeApp extends StatelessWidget {
         backupFiles: backupFiles,
         recognition: recognition,
         storage: storage,
+        schemaNotices: schemaNotices,
       ),
     );
   }
@@ -100,6 +117,7 @@ class _RootShell extends StatefulWidget {
     required this.recognition,
     this.backupFiles,
     this.storage,
+    this.schemaNotices,
   });
 
   final WardrobeRepository wardrobe;
@@ -111,6 +129,7 @@ class _RootShell extends StatefulWidget {
   final BackupFileService? backupFiles;
   final RecognitionService? recognition;
   final LocalStorage? storage;
+  final SchemaVersionNotifier? schemaNotices;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -123,6 +142,7 @@ class _RootShellState extends State<_RootShell> {
   bool _recoveryNotified = false;
   bool _showBackupReminder = false;
   bool _backupReminderDismissed = false;
+  bool _schemaNoticeScheduled = false;
 
   BackupReminderRepository? get _backupReminders {
     final preferences = widget.preferences;
@@ -137,6 +157,13 @@ class _RootShellState extends State<_RootShell> {
     final storage = widget.storage;
     if (storage is RecoverableLocalStorage) {
       storage.setRecoveryListener(_onStorageRecovered);
+    }
+    final schemaNotices = widget.schemaNotices;
+    if (schemaNotices != null) {
+      schemaNotices.addListener(_onSchemaVersionBlocked);
+      if (schemaNotices.hasBlockedKeys) {
+        _scheduleSchemaNotice();
+      }
     }
     _recommendations = RecommendationService(
       wardrobe: widget.wardrobe,
@@ -157,10 +184,7 @@ class _RootShellState extends State<_RootShell> {
         photoStorage: widget.photoStorage,
         preferences: widget.preferences,
       ),
-      EvaluationScreen(
-        wardrobe: widget.wardrobe,
-        outfits: widget.outfits,
-      ),
+      EvaluationScreen(wardrobe: widget.wardrobe, outfits: widget.outfits),
       ProfileScreen(
         library: widget.library,
         outfits: widget.outfits,
@@ -243,8 +267,35 @@ class _RootShellState extends State<_RootShell> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
+  void _onSchemaVersionBlocked(String key) {
+    _scheduleSchemaNotice();
+  }
+
+  void _scheduleSchemaNotice() {
+    if (_schemaNoticeScheduled) {
+      return;
+    }
+    _schemaNoticeScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _schemaNoticeScheduled = false;
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Данные созданы более новой версией приложения. '
+            'Обновите приложение.',
+          ),
+        ),
+      );
+    });
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
   @override
   void dispose() {
+    widget.schemaNotices?.removeListener(_onSchemaVersionBlocked);
     final storage = widget.storage;
     if (storage is RecoverableLocalStorage) {
       storage.setRecoveryListener(null);

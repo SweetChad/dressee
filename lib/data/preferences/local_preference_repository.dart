@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 
+import '../local/local_data_migrations.dart';
 import '../local/local_storage.dart';
 import '../local/local_write_queue.dart';
 import 'backup_reminder_repository.dart';
@@ -11,12 +12,13 @@ import 'preference_repository.dart';
 /// [LocalStorage]. Corrupt or wrongly shaped data is treated as empty.
 class LocalPreferenceRepository
     implements PreferenceRepository, BackupReminderRepository {
-  LocalPreferenceRepository({required this.storage});
+  LocalPreferenceRepository({required this.storage, this.schemaNotices});
 
   static const String storageKey = 'dressee.preferences.v1';
   static const String backupReminderKey = 'dressee.backup_reminder.v1';
 
   final LocalStorage storage;
+  final SchemaVersionNotifier? schemaNotices;
 
   @override
   Future<BackupReminderSettings> getBackupReminderSettings() {
@@ -81,8 +83,8 @@ class LocalPreferenceRepository
   @override
   Future<List<OutfitFeedback>> getAll() {
     return runLocalWrite(storage, storageKey, () async {
-      final entries = await _load();
-      final sorted = entries.values.toList()
+      final data = await _load();
+      final sorted = data.entries.values.toList()
         ..sort((a, b) {
           final byDate = a.updatedAt.compareTo(b.updatedAt);
           return byDate != 0
@@ -96,53 +98,77 @@ class LocalPreferenceRepository
   @override
   Future<void> save(OutfitFeedback feedback) {
     return runLocalWrite(storage, storageKey, () async {
-      final entries = await _load();
-      entries[feedback.combinationKey] = feedback;
-      await _persist(entries);
+      final data = await _load();
+      data.entries[feedback.combinationKey] = feedback;
+      await _persist(data);
     });
   }
 
   @override
   Future<void> remove(List<String> itemIds) {
     return runLocalWrite(storage, storageKey, () async {
-      final entries = await _load();
-      if (entries.remove(combinationKeyFor(itemIds)) == null) {
+      final data = await _load();
+      final key = combinationKeyFor(itemIds);
+      if (data.entries.remove(key) == null) {
         return;
       }
-      await _persist(entries);
+      data.rawRecords.remove(key);
+      await _persist(data);
     });
   }
 
-  Future<Map<String, OutfitFeedback>> _load() async {
-    final raw = await storage.read(storageKey);
-    if (raw == null) {
-      return <String, OutfitFeedback>{};
-    }
+  Future<_PreferenceData> _load() async {
     try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) {
-        return <String, OutfitFeedback>{};
+      final decoded = await LocalDataMigrations.loadCurrent(
+        storage: storage,
+        key: storageKey,
+        listDataset: true,
+        migrations: LocalDataMigrations.listMigrations,
+        notifier: schemaNotices,
+      );
+      if (decoded == null) {
+        return _PreferenceData();
       }
-      final entries = <String, OutfitFeedback>{};
-      for (final element in decoded) {
+      final rawEntries = decoded[LocalDataMigrations.itemsField];
+      if (rawEntries is! List) {
+        return _PreferenceData();
+      }
+      final data = _PreferenceData();
+      for (final element in rawEntries) {
         if (element is! Map) {
-          return <String, OutfitFeedback>{};
+          return _PreferenceData();
         }
-        final feedback = OutfitFeedback.fromJson(
-          Map<String, dynamic>.from(element),
-        );
-        entries[feedback.combinationKey] = feedback;
+        final raw = Map<String, dynamic>.from(element);
+        final feedback = OutfitFeedback.fromJson(raw);
+        data.entries[feedback.combinationKey] = feedback;
+        data.rawRecords[feedback.combinationKey] = raw;
       }
-      return entries;
+      return data;
+    } on UnsupportedSchemaVersionException {
+      rethrow;
     } catch (_) {
-      return <String, OutfitFeedback>{};
+      return _PreferenceData();
     }
   }
 
-  Future<void> _persist(Map<String, OutfitFeedback> entries) async {
-    final encoded = jsonEncode(
-      entries.values.map((feedback) => feedback.toJson()).toList(),
-    );
+  Future<void> _persist(_PreferenceData data) async {
+    final records = data.entries.values
+        .map((feedback) {
+          final raw = data.rawRecords[feedback.combinationKey];
+          final json = feedback.toJson();
+          return raw == null ? json : <String, dynamic>{...raw, ...json};
+        })
+        .toList(growable: false);
+    final encoded = jsonEncode(<String, dynamic>{
+      LocalDataMigrations.versionField: LocalDataMigrations.currentVersion,
+      LocalDataMigrations.itemsField: records,
+    });
     await storage.write(storageKey, encoded);
   }
+}
+
+class _PreferenceData {
+  final Map<String, OutfitFeedback> entries = <String, OutfitFeedback>{};
+  final Map<String, Map<String, dynamic>> rawRecords =
+      <String, Map<String, dynamic>>{};
 }
