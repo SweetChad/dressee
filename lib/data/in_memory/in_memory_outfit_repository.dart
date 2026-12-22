@@ -3,7 +3,7 @@ import 'package:dressee/domain/models/models.dart';
 import '../repositories/outfit_repository.dart';
 
 /// In-memory [OutfitRepository] backed by a map keyed by outfit id.
-class InMemoryOutfitRepository implements OutfitRepository {
+class InMemoryOutfitRepository implements OutfitRepository, BatchOutfitRepository {
   InMemoryOutfitRepository({
     Iterable<Outfit> initialOutfits = const <Outfit>[],
   }) {
@@ -44,5 +44,16 @@ class InMemoryOutfitRepository implements OutfitRepository {
       throw StateError('Outfit with id "$id" was not found');
     }
     _outfits[id] = outfit.copyWith(lastShownAt: shownAt);
+  }
+
+  @override
+  Future<void> markManyShown(Iterable<String> ids, DateTime shownAt) async {
+    for (final id in ids.toSet()) {
+      final outfit = _outfits[id];
+      if (outfit == null) {
+        continue;
+      }
+      _outfits[id] = outfit.copyWith(lastShownAt: shownAt);
+    }
   }
 }

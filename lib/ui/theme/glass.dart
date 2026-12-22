@@ -12,25 +12,27 @@ class GlassBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            Color(0xFFF2F5FA),
-            Color(0xFFF7F3EE),
-            Color(0xFFEDF3F2),
-          ],
-          stops: <double>[0, 0.52, 1],
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[
+              Color(0xFFF2F5FA),
+              Color(0xFFF7F3EE),
+              Color(0xFFEDF3F2),
+            ],
+            stops: <double>[0, 0.52, 1],
+          ),
         ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          const IgnorePointer(child: CustomPaint(painter: _AmbientPainter())),
-          child,
-        ],
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            const IgnorePointer(child: CustomPaint(painter: _AmbientPainter())),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -112,13 +114,18 @@ class GlassPanel extends StatelessWidget {
       child: padding == null ? child : Padding(padding: padding!, child: child),
     );
 
-    final glass = ClipRRect(
-      borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: content,
-      ),
-    );
+    final Widget glass;
+    if (blurSigma > 0) {
+      glass = ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          child: content,
+        ),
+      );
+    } else {
+      glass = ClipRRect(borderRadius: borderRadius, child: content);
+    }
 
     if (!showShadow) {
       return glass;
@@ -140,14 +147,18 @@ class GlassPanel extends StatelessWidget {
 }
 
 /// Frosted replacement for [Card] used by dressee screens.
+///
+/// Set [useBlur] to false for cards inside scrolling lists; they keep the
+/// translucent gradient and rim without a per-card [BackdropFilter].
 class GlassCard extends StatelessWidget {
-  const GlassCard({super.key, required this.child});
+  const GlassCard({super.key, required this.child, this.useBlur = true});
 
   final Widget child;
+  final bool useBlur;
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(child: child);
+    return GlassPanel(blurSigma: useBlur ? 16 : 0, child: child);
   }
 }
 

@@ -404,6 +404,7 @@ class _FavoriteCard extends StatelessWidget {
     final theme = Theme.of(context);
     return GlassCard(
       key: Key('favorite-item-${outfit.id}'),
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
@@ -447,6 +448,7 @@ class _HistoryCard extends StatelessWidget {
     final theme = Theme.of(context);
     return GlassCard(
       key: Key('history-item-${entry.outfit.id}'),
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(
@@ -477,6 +479,7 @@ class _OutfitCard extends StatelessWidget {
     final theme = Theme.of(context);
     return GlassCard(
       key: Key('outfit-item-${outfit.id}'),
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(

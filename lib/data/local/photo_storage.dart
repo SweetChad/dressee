@@ -4,6 +4,15 @@ abstract interface class PhotoStorage {
   Future<String> persist(String sourcePath);
 }
 
+/// Optional capability for photo storages that can remove a persisted photo.
+///
+/// Kept separate from [PhotoStorage] so existing implementations and test
+/// fakes stay source-compatible.
+abstract interface class PhotoStorageDeleter {
+  /// Removes the durable photo at [path] when it is owned by this storage.
+  Future<void> delete(String path);
+}
+
 /// Keeps the original path untouched.
 ///
 /// Used as the default in widget tests and as a safe fallback when platform

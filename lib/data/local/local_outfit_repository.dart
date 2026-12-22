@@ -13,7 +13,7 @@ import 'local_write_queue.dart';
 /// Every method loads the current snapshot, mutates it and writes it back, so
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
-class LocalOutfitRepository implements OutfitRepository {
+class LocalOutfitRepository implements OutfitRepository, BatchOutfitRepository {
   LocalOutfitRepository({
     required this.storage,
     this.schemaNotices,
@@ -77,6 +77,29 @@ class LocalOutfitRepository implements OutfitRepository {
       }
       data.outfits[id] = outfit.copyWith(lastShownAt: shownAt);
       await _persist(data, notify: false);
+    });
+  }
+
+  @override
+  Future<void> markManyShown(Iterable<String> ids, DateTime shownAt) {
+    final uniqueIds = ids.toSet();
+    return runLocalWrite(storage, storageKey, () async {
+      if (uniqueIds.isEmpty) {
+        return;
+      }
+      final data = await _load();
+      var changed = false;
+      for (final id in uniqueIds) {
+        final outfit = data.outfits[id];
+        if (outfit == null) {
+          continue;
+        }
+        data.outfits[id] = outfit.copyWith(lastShownAt: shownAt);
+        changed = true;
+      }
+      if (changed) {
+        await _persist(data, notify: false);
+      }
     });
   }
 

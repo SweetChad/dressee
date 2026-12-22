@@ -3,6 +3,7 @@ import 'package:dressee/data/local/local_data_changes.dart';
 import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -32,9 +33,11 @@ class WardrobeScreen extends StatefulWidget {
     this.multiPhotoPicker,
     this.photoStorage,
     this.dataChanges,
+    this.outfits,
   });
 
   final WardrobeRepository repository;
+  final OutfitRepository? outfits;
 
   /// Recognition service used for photos; defaults to a stub offline model.
   final RecognitionService? recognition;
@@ -265,10 +268,43 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       _showMessage(storageErrorMessage(error, 'Не удалось удалить вещь'));
       return;
     }
+    final photoPath = item.photoPath;
+    if (photoPath != null && photoPath.isNotEmpty) {
+      await _deletePhotoIfUnused(photoPath);
+    }
     if (!mounted) {
       return;
     }
     await _load();
+  }
+
+  Future<void> _deletePhotoIfUnused(String photoPath) async {
+    final storage = _photoStorage;
+    if (storage is! PhotoStorageDeleter) {
+      return;
+    }
+    try {
+      final remaining = await widget.repository.getAll();
+      if (remaining.any((candidate) => candidate.photoPath == photoPath)) {
+        return;
+      }
+      final outfits = widget.outfits;
+      if (outfits != null) {
+        try {
+          final savedOutfits = await outfits.getAll();
+          if (savedOutfits.any((outfit) => outfit.photoPath == photoPath)) {
+            return;
+          }
+        } catch (_) {
+          // If outfits cannot be checked, keep the photo rather than risk
+          // deleting a file that is still in use.
+          return;
+        }
+      }
+      await (storage as PhotoStorageDeleter).delete(photoPath);
+    } catch (_) {
+      // Cleanup is best-effort; the item itself is already removed.
+    }
   }
 
   /// Adds every garment recognized in a single outfit photo.
@@ -311,7 +347,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         for (var index = 0; index < result.items.length; index++)
           _buildPhotoItem(
             recognized: result.items[index],
-            id: 'photo-${now.microsecondsSinceEpoch}-$index',
+            id: newEntityId('photo'),
             photoPath: path,
             sourcePath: pickedPath,
             createdAt: now,
@@ -444,41 +480,27 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     if (items.isEmpty) {
       return const _EmptyState();
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const horizontalPadding = AppSpacing.lg * 2;
-        const spacing = AppSpacing.md;
-        const minCardWidth = 320.0;
-        const maxColumns = 4;
-        final available = constraints.maxWidth - horizontalPadding;
-        final columns = ((available + spacing) / (minCardWidth + spacing))
-            .floor()
-            .clamp(1, maxColumns)
-            .toInt();
-        final cardWidth = (available - spacing * (columns - 1)) / columns;
-        return SingleChildScrollView(
-          key: const Key('wardrobe-list'),
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xxl * 2,
-          ),
-          child: Wrap(
-            spacing: spacing,
-            runSpacing: spacing,
-            children: <Widget>[
-              for (final item in items)
-                SizedBox(
-                  width: cardWidth,
-                  child: _WardrobeItemCard(
-                    item: item,
-                    onEdit: () => _openEditItem(item),
-                    onDelete: () => _confirmDelete(item),
-                  ),
-                ),
-            ],
-          ),
+    return GridView.builder(
+      key: const Key('wardrobe-list'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xxl * 2,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 420,
+        crossAxisSpacing: AppSpacing.md,
+        mainAxisSpacing: AppSpacing.md,
+        mainAxisExtent: 250,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return _WardrobeItemCard(
+          item: item,
+          onEdit: () => _openEditItem(item),
+          onDelete: () => _confirmDelete(item),
         );
       },
     );
@@ -499,8 +521,19 @@ class _WardrobeItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tags = <String>[
+      patternLabel(item.pattern),
+      formalityLabel(item.formality),
+      for (final season in item.seasons) seasonLabel(season),
+      for (final tag in item.tags) tag,
+    ];
+    const maxVisibleTags = 4;
+    final hiddenTags = tags.length - maxVisibleTags;
+    final visibleColors = item.colors.take(3).toList(growable: false);
+    final hiddenColors = item.colors.length - visibleColors.length;
     return GlassCard(
       key: Key('wardrobe-item-${item.id}'),
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Row(
@@ -524,7 +557,12 @@ class _WardrobeItemCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(item.name, style: theme.textTheme.titleMedium),
+                  Text(
+                    item.name,
+                    style: theme.textTheme.titleMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     itemCategoryLabel(item.category),
@@ -537,20 +575,20 @@ class _WardrobeItemCard extends StatelessWidget {
                     spacing: AppSpacing.xs,
                     runSpacing: AppSpacing.xs,
                     children: <Widget>[
-                      _TagChip(label: patternLabel(item.pattern)),
-                      _TagChip(label: formalityLabel(item.formality)),
-                      for (final season in item.seasons)
-                        _TagChip(label: seasonLabel(season)),
-                      for (final tag in item.tags) _TagChip(label: tag),
+                      for (final tag in tags.take(maxVisibleTags))
+                        _TagChip(label: tag),
+                      if (hiddenTags > 0) _TagChip(label: '+$hiddenTags'),
                     ],
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Wrap(
                     spacing: AppSpacing.sm,
                     runSpacing: AppSpacing.sm,
-                    children: item.colors
-                        .map((color) => _ColorChip(hex: color))
-                        .toList(),
+                    children: <Widget>[
+                      for (final color in visibleColors)
+                        _ColorChip(hex: color),
+                      if (hiddenColors > 0) _TagChip(label: '+$hiddenColors'),
+                    ],
                   ),
                 ],
               ),

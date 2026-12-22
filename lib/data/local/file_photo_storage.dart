@@ -7,7 +7,7 @@ import 'photo_storage.dart';
 /// Picker files often live in a temporary cache that the OS can clear, so the
 /// photo is copied to durable storage. Missing sources (for example in tests)
 /// are returned unchanged, which keeps injected test paths working.
-class FilePhotoStorage implements PhotoStorage {
+class FilePhotoStorage implements PhotoStorage, PhotoStorageDeleter {
   FilePhotoStorage(this.directory);
 
   final Directory directory;
@@ -42,6 +42,24 @@ class FilePhotoStorage implements PhotoStorage {
     await source.copy(temporary.path);
     await temporary.rename(destination.path);
     return destination.path;
+  }
+
+  @override
+  Future<void> delete(String path) async {
+    if (path.startsWith('data:')) {
+      return;
+    }
+    final file = File(path);
+    if (!_isInsideStorage(file)) {
+      return;
+    }
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {
+      // The item is already gone; failing cleanup must not surface an error.
+    }
   }
 
   bool _isInsideStorage(File source) {

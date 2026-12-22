@@ -28,6 +28,18 @@ class FileLocalStorage
     _recoverInterruptedImport();
   }
 
+  FileLocalStorage._(this._directory);
+
+  /// Creates a storage without blocking the caller on directory setup,
+  /// temporary-file cleanup and interrupted-import recovery.
+  static Future<FileLocalStorage> open(String directoryPath) async {
+    final storage = FileLocalStorage._(Directory(directoryPath));
+    await storage._directory.create(recursive: true);
+    await storage._removeStaleTemporaryFilesAsync();
+    await storage._recoverInterruptedImportAsync();
+    return storage;
+  }
+
   /// Name of the durable journal kept during a backup import.
   static const String importSnapshotFileName = '.import_snapshot.json';
 
@@ -187,6 +199,95 @@ class FileLocalStorage
         }
       }
       file.deleteSync();
+    } catch (_) {
+      // Recovery is best-effort; keep the journal for the next startup.
+    }
+  }
+
+  Future<void> _removeStaleTemporaryFilesAsync() async {
+    try {
+      if (!await _directory.exists()) {
+        return;
+      }
+      await for (final entity in _directory.list()) {
+        if (entity is File && entity.path.endsWith('.tmp')) {
+          try {
+            await entity.delete();
+          } catch (_) {
+            // Ignore files we cannot remove; they are ignored on reads.
+          }
+        }
+      }
+    } catch (_) {
+      // A startup cleanup failure must not prevent storage creation.
+    }
+  }
+
+  Future<void> _recoverInterruptedImportAsync() async {
+    final file = _importSnapshotFile;
+    if (!await file.exists()) {
+      return;
+    }
+
+    late final Map<String, dynamic> journal;
+    late final Map<String, String?> values;
+    try {
+      final raw = await file.readAsString();
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        throw const FormatException('bad snapshot');
+      }
+      journal = Map<String, dynamic>.from(decoded);
+      if (journal['status'] is! String) {
+        throw const FormatException('bad snapshot');
+      }
+      if (journal['status'] == 'complete' ||
+          journal['status'] == 'rolled_back') {
+        try {
+          await file.delete();
+        } catch (_) {
+          // Keeping the journal is harmless; it is cleaned next startup.
+        }
+        return;
+      }
+      if (journal['status'] != 'in_progress') {
+        throw const FormatException('bad snapshot');
+      }
+      values = _decodeImportSnapshotValues(journal);
+    } catch (_) {
+      final timestamp = DateTime.now().microsecondsSinceEpoch;
+      try {
+        await file.rename('${file.path}.corrupt-$timestamp');
+      } catch (_) {
+        // Leave the journal in place rather than blocking startup.
+      }
+      return;
+    }
+
+    try {
+      for (final entry in values.entries) {
+        final target = _fileFor(entry.key);
+        final value = entry.value;
+        if (value == null) {
+          await _deleteIfExists(target);
+          await _deleteIfExists(File('${target.path}.bak'));
+          await _deleteIfExists(File('${target.path}.tmp'));
+        } else {
+          final temporary = File('${target.path}.tmp');
+          try {
+            await temporary.writeAsString(value, flush: true);
+            await temporary.rename(target.path);
+          } catch (_) {
+            await _deleteIfExists(temporary);
+            rethrow;
+          }
+        }
+      }
+      try {
+        await file.delete();
+      } catch (_) {
+        // Keeping the journal is harmless; it is cleaned next startup.
+      }
     } catch (_) {
       // Recovery is best-effort; keep the journal for the next startup.
     }

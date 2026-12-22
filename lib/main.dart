@@ -184,6 +184,7 @@ class _RootShellState extends State<_RootShell> {
     _pages = [
       WardrobeScreen(
         repository: widget.wardrobe,
+        outfits: widget.outfits,
         photoStorage: widget.photoStorage,
         recognition: widget.recognition,
         dataChanges: widget.dataChanges,

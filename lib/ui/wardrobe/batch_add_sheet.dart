@@ -356,6 +356,7 @@ class _BatchDraftCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Row(

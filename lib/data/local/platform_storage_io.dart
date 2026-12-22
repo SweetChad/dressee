@@ -18,7 +18,7 @@ Future<LocalStorage> createPlatformLocalStorage() async {
     final directory = Directory(
       '${documents.path}${Platform.pathSeparator}dressee',
     );
-    return FileLocalStorage(directory.path);
+    return await FileLocalStorage.open(directory.path);
   } catch (_) {
     return InMemoryLocalStorage();
   }

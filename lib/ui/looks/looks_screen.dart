@@ -70,6 +70,7 @@ class _LooksScreenState extends State<LooksScreen>
   );
   bool _menuVisible = true;
   bool _panelExpanded = false;
+  late Widget _contextSelector;
   double? _lastListPixels;
   double _downAccum = 0;
   double _upAccum = 0;
@@ -81,18 +82,32 @@ class _LooksScreenState extends State<LooksScreen>
   void initState() {
     super.initState();
     _context = widget.initialContext;
-    _menuAnim.addListener(_onMenuAnimTick);
-    _expandAnim.addListener(_onExpandAnimTick);
+    _contextSelector = _buildContextSelector();
     widget.dataChanges?.addListener(_onDataChanged);
     _load();
+  }
+
+  Widget _buildContextSelector() {
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: ContextSelector(
+            initial: _context,
+            onChanged: _onContextChanged,
+            onConfirmed: _onContextConfirmed,
+            isExpanded: _panelExpanded,
+            onToggleExpanded: _togglePanelExpanded,
+          ),
+        ),
+        const Divider(height: 1),
+      ],
+    );
   }
 
   @override
   void dispose() {
     widget.dataChanges?.removeListener(_onDataChanged);
-    _menuAnim.removeListener(_onMenuAnimTick);
     _menuAnim.dispose();
-    _expandAnim.removeListener(_onExpandAnimTick);
     _expandAnim.dispose();
     super.dispose();
   }
@@ -104,15 +119,12 @@ class _LooksScreenState extends State<LooksScreen>
     _load();
   }
 
-  /// Rebuilds the scaffold on every animation tick so [SlideAwayBar]'s
-  /// animated `preferredSize` re-flows the body smoothly while hiding.
-  void _onMenuAnimTick() => setState(() {});
-
-  void _onExpandAnimTick() => setState(() {});
-
   void _togglePanelExpanded() {
     final expanded = !_panelExpanded;
-    setState(() => _panelExpanded = expanded);
+    setState(() {
+      _panelExpanded = expanded;
+      _contextSelector = _buildContextSelector();
+    });
     _expandAnim.animateTo(
       expanded ? 1 : 0,
       curve: Curves.easeOutCubic,
@@ -204,11 +216,17 @@ class _LooksScreenState extends State<LooksScreen>
   }
 
   void _onContextChanged(OutfitContext context) {
-    setState(() => _context = context);
+    setState(() {
+      _context = context;
+      _contextSelector = _buildContextSelector();
+    });
   }
 
   void _onContextConfirmed(OutfitContext context) {
-    setState(() => _context = context);
+    setState(() {
+      _context = context;
+      _contextSelector = _buildContextSelector();
+    });
     _load();
   }
 
@@ -240,14 +258,26 @@ class _LooksScreenState extends State<LooksScreen>
   /// Records the display time of saved outfits so recommendations can put
   /// recently shown looks at the end of the list.
   Future<void> _markShown(List<Recommendation> recommendations) async {
+    final outfits = widget.recommendationService.outfits;
+    final ids = <String>[
+      for (final recommendation in recommendations)
+        if (recommendation.outfitId != null) recommendation.outfitId!,
+    ];
+    if (ids.isEmpty) {
+      return;
+    }
     final now = DateTime.now();
-    for (final recommendation in recommendations) {
-      final outfitId = recommendation.outfitId;
-      if (outfitId == null) {
-        continue;
-      }
+    if (outfits is BatchOutfitRepository) {
       try {
-        await widget.recommendationService.outfits.markShown(outfitId, now);
+        await (outfits as BatchOutfitRepository).markManyShown(ids, now);
+      } catch (_) {
+        // A missing or read-only outfit must not break the recommendations.
+      }
+      return;
+    }
+    for (final outfitId in ids) {
+      try {
+        await outfits.markShown(outfitId, now);
       } catch (_) {
         // A missing or read-only outfit must not break the recommendations.
       }
@@ -442,71 +472,77 @@ class _LooksScreenState extends State<LooksScreen>
     return GlassBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-      appBar: SlideAwayBar(
-        key: const Key('looks-appbar'),
-        animation: _menuAnim,
-        child: AppBar(
-          flexibleSpace: glassAppBarBackdrop(),
-          title: const Text('Образы'),
-          actions: [
-            IconButton(
-              key: const Key('looks-add-outfit'),
-              onPressed: _openAddOutfit,
-              tooltip: 'Добавить образ',
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-            ),
-            IconButton(
-              key: const Key('looks-refresh'),
-              onPressed: _load,
-              tooltip: 'Обновить образы',
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-      ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final panelTargetHeight =
-              constraints.maxHeight * (0.2 + 0.45 * _expandAnim.value);
-          final panelHeight = panelTargetHeight * _menuAnim.value;
-          return Column(
+        body: SafeArea(
+          bottom: false,
+          child: Column(
             children: <Widget>[
-              SizedBox(
-                key: const Key('looks-context-panel'),
-                width: double.infinity,
-                height: panelHeight,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    minHeight: panelTargetHeight,
-                    maxHeight: panelTargetHeight,
-                    child: Column(
-                      children: <Widget>[
-                        Expanded(
-                          child: ContextSelector(
-                            initial: _context,
-                            onChanged: _onContextChanged,
-                            onConfirmed: _onContextConfirmed,
-                            isExpanded: _panelExpanded,
-                            onToggleExpanded: _togglePanelExpanded,
-                          ),
-                        ),
-                        const Divider(height: 1),
-                      ],
+              SlideAwayBar(
+                key: const Key('looks-appbar'),
+                animation: _menuAnim,
+                child: AppBar(
+                  primary: false,
+                  flexibleSpace: glassAppBarBackdrop(),
+                  title: const Text('Образы'),
+                  actions: [
+                    IconButton(
+                      key: const Key('looks-add-outfit'),
+                      onPressed: _openAddOutfit,
+                      tooltip: 'Добавить образ',
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
                     ),
-                  ),
+                    IconButton(
+                      key: const Key('looks-refresh'),
+                      onPressed: _load,
+                      tooltip: 'Обновить образы',
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
                 ),
               ),
               Expanded(
-                child: NotificationListener<ScrollNotification>(
-                  onNotification: _onListScroll,
-                  child: _buildContent(),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return Column(
+                      children: <Widget>[
+                        AnimatedBuilder(
+                          animation: Listenable.merge(<Listenable>[
+                            _menuAnim,
+                            _expandAnim,
+                          ]),
+                          builder: (context, child) {
+                            final targetHeight =
+                                constraints.maxHeight *
+                                (0.2 + 0.45 * _expandAnim.value);
+                            return SizedBox(
+                              key: const Key('looks-context-panel'),
+                              width: double.infinity,
+                              height: targetHeight * _menuAnim.value,
+                              child: ClipRect(
+                                child: OverflowBox(
+                                  alignment: Alignment.topCenter,
+                                  minHeight: targetHeight,
+                                  maxHeight: targetHeight,
+                                  child: child,
+                                ),
+                              ),
+                            );
+                          },
+                          child: _contextSelector,
+                        ),
+                        Expanded(
+                          child: NotificationListener<ScrollNotification>(
+                            onNotification: _onListScroll,
+                            child: _buildContent(),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ],
-          );
-        },
-      ),
+          ),
+        ),
       ),
     );
   }
@@ -602,6 +638,7 @@ class _LookCard extends StatelessWidget {
 
     return GlassCard(
       key: Key('looks-item-$index'),
+      useBlur: false,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.lg),
         child: Column(

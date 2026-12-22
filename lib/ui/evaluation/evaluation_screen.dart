@@ -251,6 +251,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         if (evaluation != null) ...[
           const SizedBox(height: AppSpacing.md),
           GlassCard(
+            useBlur: false,
             child: Padding(
               padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(

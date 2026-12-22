@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 /// AppBar slot that slides the bar away as [animation] goes to 0.
 ///
-/// [preferredSize] tracks the animation, so a parent that rebuilds on every
-/// tick (see `LooksScreen`) lets the scaffold re-flow smoothly while the bar
-/// itself translates up and gets clipped.
+/// [preferredSize] tracks the animation for callers that place it in a
+/// scaffold slot; its internal [AnimatedBuilder] lets it collapse smoothly
+/// without rebuilding the surrounding screen on every tick.
 class SlideAwayBar extends StatelessWidget implements PreferredSizeWidget {
   const SlideAwayBar({
     super.key,
