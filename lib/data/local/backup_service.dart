@@ -4,6 +4,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 
 import '../library/library.dart';
+import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
@@ -60,14 +61,18 @@ class BackupImportResult {
 
 /// Exports and replaces the app's complete local dataset as versioned JSON.
 class BackupService {
-  BackupService({required this.storage, PhotoBackupCodec? photos})
-    : photos = photos ?? createPlatformBackupPhotoCodec();
+  BackupService({
+    required this.storage,
+    PhotoBackupCodec? photos,
+    this.changes,
+  }) : photos = photos ?? createPlatformBackupPhotoCodec();
 
   static const String formatName = 'dressee-backup';
   static const int currentVersion = 1;
 
   final LocalStorage storage;
   final PhotoBackupCodec photos;
+  final LocalDataChanges? changes;
 
   Future<String> exportJson() async {
     final raw = <String, String?>{
@@ -258,6 +263,7 @@ class BackupService {
         rethrow;
       }
     });
+    this.changes?.notifyChanged();
 
     return BackupImportResult(
       wardrobeCount: wardrobe.length,

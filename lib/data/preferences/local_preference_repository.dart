@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 
+import '../local/local_data_changes.dart';
 import '../local/local_data_migrations.dart';
 import '../local/local_storage.dart';
 import '../local/local_write_queue.dart';
@@ -12,13 +13,18 @@ import 'preference_repository.dart';
 /// [LocalStorage]. Corrupt or wrongly shaped data is treated as empty.
 class LocalPreferenceRepository
     implements PreferenceRepository, BackupReminderRepository {
-  LocalPreferenceRepository({required this.storage, this.schemaNotices});
+  LocalPreferenceRepository({
+    required this.storage,
+    this.schemaNotices,
+    this.changes,
+  });
 
   static const String storageKey = 'dressee.preferences.v1';
   static const String backupReminderKey = 'dressee.backup_reminder.v1';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? changes;
 
   @override
   Future<BackupReminderSettings> getBackupReminderSettings() {
@@ -164,6 +170,7 @@ class LocalPreferenceRepository
       LocalDataMigrations.itemsField: records,
     });
     await storage.write(storageKey, encoded);
+    changes?.notifyChanged();
   }
 }
 

@@ -1,5 +1,7 @@
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/backup_service.dart';
+import 'package:dressee/data/local/local_data_changes.dart';
+import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/preferences/backup_reminder_repository.dart';
 import 'package:dressee/data/repositories/outfit_repository.dart';
 import 'package:dressee/services/backup/backup_file_service.dart';
@@ -20,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
     this.backupFiles,
     this.backupReminders,
     this.onBackupCreated,
+    this.dataChanges,
   });
 
   final LibraryRepository library;
@@ -28,6 +31,7 @@ class ProfileScreen extends StatefulWidget {
   final BackupFileService? backupFiles;
   final BackupReminderRepository? backupReminders;
   final VoidCallback? onBackupCreated;
+  final LocalDataChanges? dataChanges;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -45,6 +49,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    widget.dataChanges?.addListener(_onDataChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.dataChanges?.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) {
+      return;
+    }
     _load();
   }
 
@@ -82,9 +100,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _removeFavorite(String outfitId) async {
     try {
       await widget.library.removeFavorite(outfitId);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        _showBackupMessage('Не удалось удалить из избранного');
+        _showBackupMessage(
+          storageErrorMessage(error, 'Не удалось удалить из избранного'),
+        );
       }
       return;
     }
@@ -97,9 +117,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _clearHistory() async {
     try {
       await widget.library.clearHistory();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
-        _showBackupMessage('Не удалось очистить историю');
+        _showBackupMessage(
+          storageErrorMessage(error, 'Не удалось очистить историю'),
+        );
       }
       return;
     }

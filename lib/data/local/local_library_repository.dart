@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/domain/models/models.dart';
 
+import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
@@ -16,12 +17,17 @@ import 'local_write_queue.dart';
 /// Missing, corrupt or wrongly shaped data is treated as an empty library
 /// instead of throwing; the next write replaces it with a valid snapshot.
 class LocalLibraryRepository implements LibraryRepository {
-  LocalLibraryRepository({required this.storage, this.schemaNotices});
+  LocalLibraryRepository({
+    required this.storage,
+    this.schemaNotices,
+    this.changes,
+  });
 
   static const String storageKey = 'dressee.library.v1';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? changes;
 
   @override
   Future<List<Outfit>> getFavorites() {
@@ -197,6 +203,7 @@ class LocalLibraryRepository implements LibraryRepository {
       'history': history,
     });
     await storage.write(storageKey, encoded);
+    changes?.notifyChanged();
   }
 }
 

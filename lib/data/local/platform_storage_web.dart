@@ -37,8 +37,14 @@ class WebLocalStorage implements LocalStorage {
   Future<void> write(String key, String value) async {
     try {
       _storage[key] = value;
-    } catch (_) {
-      // Ignore quota and security errors; data simply is not persisted.
+    } on html.DomException catch (error) {
+      if (error.name == 'QuotaExceededError' ||
+          error.name == 'NS_ERROR_DOM_QUOTA_REACHED') {
+        throw const StorageQuotaException();
+      }
+      throw StorageUnavailableException(error.message);
+    } catch (error) {
+      throw StorageUnavailableException('$error');
     }
   }
 

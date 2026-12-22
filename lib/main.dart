@@ -21,29 +21,35 @@ Future<void> main() async {
   final storage = await createPlatformLocalStorage();
   final photoStorage = await createPlatformPhotoStorage();
   final schemaNotices = SchemaVersionNotifier();
+  final dataChanges = LocalDataChanges();
   runApp(
     DresseeApp(
       wardrobe: LocalWardrobeRepository(
         storage: storage,
         schemaNotices: schemaNotices,
+        changes: dataChanges,
       ),
       outfits: LocalOutfitRepository(
         storage: storage,
         schemaNotices: schemaNotices,
+        changes: dataChanges,
       ),
       library: LocalLibraryRepository(
         storage: storage,
         schemaNotices: schemaNotices,
+        changes: dataChanges,
       ),
       photoStorage: photoStorage,
       preferences: LocalPreferenceRepository(
         storage: storage,
         schemaNotices: schemaNotices,
+        changes: dataChanges,
       ),
-      backupService: BackupService(storage: storage),
+      backupService: BackupService(storage: storage, changes: dataChanges),
       recognition: LocalRecognitionService(),
       storage: storage,
       schemaNotices: schemaNotices,
+      dataChanges: dataChanges,
     ),
   );
 }
@@ -62,6 +68,7 @@ class DresseeApp extends StatelessWidget {
     this.recognition,
     this.storage,
     this.schemaNotices,
+    this.dataChanges,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
@@ -80,6 +87,7 @@ class DresseeApp extends StatelessWidget {
   final RecognitionService? recognition;
   final LocalStorage? storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? dataChanges;
 
   @override
   Widget build(BuildContext context) {
@@ -101,6 +109,7 @@ class DresseeApp extends StatelessWidget {
         recognition: recognition,
         storage: storage,
         schemaNotices: schemaNotices,
+        dataChanges: dataChanges,
       ),
     );
   }
@@ -118,6 +127,7 @@ class _RootShell extends StatefulWidget {
     this.backupFiles,
     this.storage,
     this.schemaNotices,
+    this.dataChanges,
   });
 
   final WardrobeRepository wardrobe;
@@ -130,6 +140,7 @@ class _RootShell extends StatefulWidget {
   final RecognitionService? recognition;
   final LocalStorage? storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? dataChanges;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -175,6 +186,7 @@ class _RootShellState extends State<_RootShell> {
         repository: widget.wardrobe,
         photoStorage: widget.photoStorage,
         recognition: widget.recognition,
+        dataChanges: widget.dataChanges,
       ),
       LooksScreen(
         recommendationService: _recommendations,
@@ -183,8 +195,13 @@ class _RootShellState extends State<_RootShell> {
         shareService: createPlatformShareService(),
         photoStorage: widget.photoStorage,
         preferences: widget.preferences,
+        dataChanges: widget.dataChanges,
       ),
-      EvaluationScreen(wardrobe: widget.wardrobe, outfits: widget.outfits),
+      EvaluationScreen(
+        wardrobe: widget.wardrobe,
+        outfits: widget.outfits,
+        dataChanges: widget.dataChanges,
+      ),
       ProfileScreen(
         library: widget.library,
         outfits: widget.outfits,
@@ -192,6 +209,7 @@ class _RootShellState extends State<_RootShell> {
         backupFiles: widget.backupFiles,
         backupReminders: _backupReminders,
         onBackupCreated: _refreshBackupReminder,
+        dataChanges: widget.dataChanges,
       ),
     ];
     _refreshBackupReminder();

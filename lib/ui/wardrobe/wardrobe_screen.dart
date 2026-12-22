@@ -1,4 +1,6 @@
 import 'package:dressee/data/data.dart';
+import 'package:dressee/data/local/local_data_changes.dart';
+import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
@@ -29,6 +31,7 @@ class WardrobeScreen extends StatefulWidget {
     this.cameraPicker,
     this.multiPhotoPicker,
     this.photoStorage,
+    this.dataChanges,
   });
 
   final WardrobeRepository repository;
@@ -47,6 +50,9 @@ class WardrobeScreen extends StatefulWidget {
 
   /// Durable storage for picked photos; defaults to passthrough.
   final PhotoStorage? photoStorage;
+
+  /// Shared change signal so other tabs refresh after mutations.
+  final LocalDataChanges? dataChanges;
 
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
@@ -72,6 +78,20 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   @override
   void initState() {
     super.initState();
+    widget.dataChanges?.addListener(_onDataChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.dataChanges?.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) {
+      return;
+    }
     _load();
   }
 
@@ -161,7 +181,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       for (final item in items) {
         await widget.repository.save(item);
       }
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
@@ -169,7 +189,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось сохранить вещи');
+      _showMessage(storageErrorMessage(error, 'Не удалось сохранить вещи'));
       return;
     }
     if (!mounted) {
@@ -185,11 +205,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   Future<void> _saveItem(WardrobeItem item) async {
     try {
       await widget.repository.save(item);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось сохранить вещь');
+      _showMessage(storageErrorMessage(error, 'Не удалось сохранить вещь'));
       return;
     }
     if (!mounted) {
@@ -238,11 +258,11 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     }
     try {
       await widget.repository.delete(item.id);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось удалить вещь');
+      _showMessage(storageErrorMessage(error, 'Не удалось удалить вещь'));
       return;
     }
     if (!mounted) {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dressee/domain/models/models.dart';
 
 import '../repositories/wardrobe_repository.dart';
+import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
@@ -13,12 +14,17 @@ import 'local_write_queue.dart';
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
 class LocalWardrobeRepository implements WardrobeRepository {
-  LocalWardrobeRepository({required this.storage, this.schemaNotices});
+  LocalWardrobeRepository({
+    required this.storage,
+    this.schemaNotices,
+    this.changes,
+  });
 
   static const String storageKey = 'dressee.wardrobe.v1';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? changes;
 
   @override
   Future<List<WardrobeItem>> getAll() {
@@ -108,6 +114,7 @@ class LocalWardrobeRepository implements WardrobeRepository {
       LocalDataMigrations.itemsField: records,
     });
     await storage.write(storageKey, encoded);
+    changes?.notifyChanged();
   }
 }
 

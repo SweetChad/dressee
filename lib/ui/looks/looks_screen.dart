@@ -1,5 +1,7 @@
 import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
+import 'package:dressee/data/local/local_data_changes.dart';
+import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
@@ -30,6 +32,7 @@ class LooksScreen extends StatefulWidget {
     this.photoPicker,
     this.photoStorage,
     this.preferences,
+    this.dataChanges,
   });
 
   final RecommendationService recommendationService;
@@ -40,6 +43,7 @@ class LooksScreen extends StatefulWidget {
   final PhotoPicker? photoPicker;
   final PhotoStorage? photoStorage;
   final PreferenceRepository? preferences;
+  final LocalDataChanges? dataChanges;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -79,16 +83,25 @@ class _LooksScreenState extends State<LooksScreen>
     _context = widget.initialContext;
     _menuAnim.addListener(_onMenuAnimTick);
     _expandAnim.addListener(_onExpandAnimTick);
+    widget.dataChanges?.addListener(_onDataChanged);
     _load();
   }
 
   @override
   void dispose() {
+    widget.dataChanges?.removeListener(_onDataChanged);
     _menuAnim.removeListener(_onMenuAnimTick);
     _menuAnim.dispose();
     _expandAnim.removeListener(_onExpandAnimTick);
     _expandAnim.dispose();
     super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) {
+      return;
+    }
+    _load();
   }
 
   /// Rebuilds the scaffold on every animation tick so [SlideAwayBar]'s
@@ -317,12 +330,16 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         const SnackBar(content: Text('Добавлено в избранное')),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Не удалось добавить в избранное')),
+        SnackBar(
+          content: Text(
+            storageErrorMessage(error, 'Не удалось добавить в избранное'),
+          ),
+        ),
       );
     }
   }
@@ -343,12 +360,16 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         const SnackBar(content: Text('Добавлено в историю')),
       );
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Не удалось добавить в историю')),
+        SnackBar(
+          content: Text(
+            storageErrorMessage(error, 'Не удалось добавить в историю'),
+          ),
+        ),
       );
     }
   }

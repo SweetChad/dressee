@@ -1,4 +1,6 @@
 import 'package:dressee/data/data.dart';
+import 'package:dressee/data/local/local_data_changes.dart';
+import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
@@ -13,10 +15,12 @@ class EvaluationScreen extends StatefulWidget {
     super.key,
     required this.wardrobe,
     required this.outfits,
+    this.dataChanges,
   });
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
+  final LocalDataChanges? dataChanges;
 
   @override
   State<EvaluationScreen> createState() => _EvaluationScreenState();
@@ -34,6 +38,20 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   @override
   void initState() {
     super.initState();
+    widget.dataChanges?.addListener(_onDataChanged);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    widget.dataChanges?.removeListener(_onDataChanged);
+    super.dispose();
+  }
+
+  void _onDataChanged() {
+    if (!mounted) {
+      return;
+    }
     _load();
   }
 
@@ -113,12 +131,14 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
       setState(() => _saved = true);
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Не удалось сохранить образ')),
+        SnackBar(
+          content: Text(storageErrorMessage(error, 'Не удалось сохранить образ')),
+        ),
       );
     } finally {
       if (mounted) {

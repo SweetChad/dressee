@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dressee/domain/models/models.dart';
 
 import '../repositories/outfit_repository.dart';
+import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
 import 'local_write_queue.dart';
@@ -13,12 +14,17 @@ import 'local_write_queue.dart';
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
 class LocalOutfitRepository implements OutfitRepository {
-  LocalOutfitRepository({required this.storage, this.schemaNotices});
+  LocalOutfitRepository({
+    required this.storage,
+    this.schemaNotices,
+    this.changes,
+  });
 
   static const String storageKey = 'dressee.outfits.v1';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
+  final LocalDataChanges? changes;
 
   @override
   Future<List<Outfit>> getAll() {
@@ -70,7 +76,7 @@ class LocalOutfitRepository implements OutfitRepository {
         throw StateError('Outfit with id "$id" was not found');
       }
       data.outfits[id] = outfit.copyWith(lastShownAt: shownAt);
-      await _persist(data);
+      await _persist(data, notify: false);
     });
   }
 
@@ -108,7 +114,7 @@ class LocalOutfitRepository implements OutfitRepository {
     }
   }
 
-  Future<void> _persist(_OutfitData data) async {
+  Future<void> _persist(_OutfitData data, {bool notify = true}) async {
     final records = data.outfits.values
         .map((outfit) {
           final raw = data.rawRecords[outfit.id];
@@ -121,6 +127,9 @@ class LocalOutfitRepository implements OutfitRepository {
       LocalDataMigrations.itemsField: records,
     });
     await storage.write(storageKey, encoded);
+    if (notify) {
+      changes?.notifyChanged();
+    }
   }
 }
 

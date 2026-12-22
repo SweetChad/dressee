@@ -10,6 +10,37 @@ abstract interface class LocalStorage {
   Future<void> delete(String key);
 }
 
+/// Raised when browser storage rejects a write because the quota is full.
+class StorageQuotaException implements Exception {
+  const StorageQuotaException();
+
+  @override
+  String toString() => 'StorageQuotaException';
+}
+
+/// Raised when browser storage rejects access (for example private mode).
+class StorageUnavailableException implements Exception {
+  const StorageUnavailableException([this.message]);
+
+  final String? message;
+
+  @override
+  String toString() =>
+      'StorageUnavailableException${message == null ? '' : ': $message'}';
+}
+
+/// Returns a user-facing local storage error message for [error].
+String storageErrorMessage(Object error, String fallback) {
+  if (error is StorageQuotaException) {
+    return 'Недостаточно места в браузере. Удалите лишние фото и сделайте '
+        'резервную копию.';
+  }
+  if (error is StorageUnavailableException) {
+    return 'Хранилище браузера недоступно. Проверьте настройки приватности.';
+  }
+  return fallback;
+}
+
 /// Optional capability for storages that can keep a copy of the original
 /// value next to it while migrating data to a newer schema.
 abstract interface class MigrationBackupLocalStorage implements LocalStorage {
