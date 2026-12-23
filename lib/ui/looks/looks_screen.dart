@@ -185,7 +185,7 @@ class _LooksScreenState extends State<LooksScreen>
           verdicts = <String, OutfitVerdict>{
             for (final entry in feedback) entry.combinationKey: entry.verdict,
           };
-        } catch (_) {
+        } on Object catch (_) {
           verdicts = const <String, OutfitVerdict>{};
         }
       }
@@ -204,7 +204,7 @@ class _LooksScreenState extends State<LooksScreen>
         _loading = false;
       });
       await _markShown(recommendations);
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -270,7 +270,7 @@ class _LooksScreenState extends State<LooksScreen>
     if (outfits is BatchOutfitRepository) {
       try {
         await (outfits as BatchOutfitRepository).markManyShown(ids, now);
-      } catch (_) {
+      } on Object catch (_) {
         // A missing or read-only outfit must not break the recommendations.
       }
       return;
@@ -278,7 +278,7 @@ class _LooksScreenState extends State<LooksScreen>
     for (final outfitId in ids) {
       try {
         await outfits.markShown(outfitId, now);
-      } catch (_) {
+      } on Object catch (_) {
         // A missing or read-only outfit must not break the recommendations.
       }
     }
@@ -288,7 +288,7 @@ class _LooksScreenState extends State<LooksScreen>
     final List<WardrobeItem> items;
     try {
       items = await widget.wardrobe.getAll();
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -320,7 +320,7 @@ class _LooksScreenState extends State<LooksScreen>
     }
     try {
       await widget.recommendationService.outfits.save(outfit);
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -360,7 +360,7 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         const SnackBar(content: Text('Добавлено в избранное')),
       );
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -390,7 +390,7 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         const SnackBar(content: Text('Добавлено в историю')),
       );
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -420,7 +420,7 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         SnackBar(content: Text(result.message ?? 'Не удалось поделиться')),
       );
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -446,7 +446,7 @@ class _LooksScreenState extends State<LooksScreen>
           updatedAt: DateTime.now(),
         ),
       );
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }

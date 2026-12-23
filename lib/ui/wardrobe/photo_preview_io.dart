@@ -4,11 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Displays a photo stored on the local file system.
 class PhotoPreview extends StatelessWidget {
-  const PhotoPreview({super.key, required this.path, this.width, this.height});
+  const PhotoPreview({
+    super.key,
+    required this.path,
+    this.width,
+    this.height,
+    this.semanticLabel,
+  });
 
   final String path;
   final double? width;
   final double? height;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +23,7 @@ class PhotoPreview extends StatelessWidget {
     final height = this.height;
     final devicePixelRatio =
         MediaQuery.maybeOf(context)?.devicePixelRatio ?? 1.0;
-    return LayoutBuilder(
+    final preview = LayoutBuilder(
       builder: (context, constraints) {
         final effectiveWidth =
             width ??
@@ -40,6 +47,16 @@ class PhotoPreview extends StatelessWidget {
           errorBuilder: (_, _, _) => _Placeholder(width: width, height: height),
         );
       },
+    );
+    final label = semanticLabel;
+    if (label == null || label.isEmpty) {
+      return preview;
+    }
+    return Semantics(
+      container: true,
+      image: true,
+      label: label,
+      child: ExcludeSemantics(child: preview),
     );
   }
 }

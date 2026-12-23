@@ -240,7 +240,7 @@ class _RootShellState extends State<_RootShell> {
       if (_showBackupReminder != shouldShow) {
         setState(() => _showBackupReminder = shouldShow);
       }
-    } catch (_) {
+    } on Object catch (_) {
       if (mounted && _showBackupReminder) {
         setState(() => _showBackupReminder = false);
       }
@@ -254,7 +254,7 @@ class _RootShellState extends State<_RootShell> {
         await reminders.snoozeBackupReminder(
           DateTime.now().add(BackupReminderPolicy.snoozeDuration),
         );
-      } catch (_) {
+      } on Object catch (_) {
         // Hiding the banner for this session still keeps the app usable.
       }
     }

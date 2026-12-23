@@ -7,6 +7,7 @@ import '../library/library.dart';
 import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
+import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
 import 'backup_photo_codec.dart';
 
@@ -14,12 +15,12 @@ export 'backup_photo_codec.dart';
 
 /// Storage keys used by the local repositories and backup archive.
 abstract final class LocalBackupKeys {
-  static const wardrobe = 'dressee.wardrobe.v1';
-  static const outfits = 'dressee.outfits.v1';
-  static const library = 'dressee.library.v1';
-  static const preferences = 'dressee.preferences.v1';
+  static const wardrobe = LocalStorageKeys.wardrobe;
+  static const outfits = LocalStorageKeys.outfits;
+  static const library = LocalStorageKeys.library;
+  static const preferences = LocalStorageKeys.preferences;
 
-  static const all = <String>[wardrobe, outfits, library, preferences];
+  static const all = LocalStorageKeys.all;
 }
 
 /// Platform specific encoding/restoration of photo references.
@@ -210,7 +211,7 @@ class BackupService {
         Object? decoded;
         try {
           decoded = jsonDecode(raw);
-        } catch (_) {
+        } on Object catch (_) {
           // Corrupt values are intentionally replaceable by an import.
           continue;
         }
@@ -231,10 +232,10 @@ class BackupService {
             await storage.write(key, changes[key]!);
           }
           await transactional.markImportComplete();
-        } catch (_) {
+        } on Object catch (_) {
           try {
             await transactional.restoreImportSnapshot();
-          } catch (_) {
+          } on Object catch (_) {
             // Keep the snapshot so the next startup can restore it.
           }
           rethrow;
@@ -251,7 +252,7 @@ class BackupService {
           written.add(key);
           await storage.write(key, changes[key]!);
         }
-      } catch (_) {
+      } on Object catch (_) {
         for (final key in written.reversed) {
           final oldValue = previous[key];
           if (oldValue == null) {
@@ -367,7 +368,7 @@ class BackupService {
       );
     } on FormatException {
       rethrow;
-    } catch (error) {
+    } on Object catch (error) {
       throw FormatException('Резервная копия повреждена: $error');
     }
   }

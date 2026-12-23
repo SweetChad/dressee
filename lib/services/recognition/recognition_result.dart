@@ -1,7 +1,6 @@
 import 'package:dressee/domain/models/json_utils.dart';
 import 'package:dressee/domain/models/models.dart';
-
-final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
+import 'package:dressee/domain/utils/hex_color.dart';
 
 /// A single item proposed by the recognition service.
 ///
@@ -35,7 +34,7 @@ class RecognizedItem {
       throw ArgumentError('colors must contain at least one color');
     }
     for (final color in colors) {
-      if (!_hexColorPattern.hasMatch(color)) {
+      if (!isValidHexColor(color)) {
         throw ArgumentError.value(
           color,
           'colors',

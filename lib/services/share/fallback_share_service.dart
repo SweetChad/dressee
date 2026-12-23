@@ -33,7 +33,7 @@ class PlatformShareService implements ShareService {
           message: 'Образ отправлен',
         );
       }
-    } catch (_) {
+    } on Object catch (_) {
       // Fall through to copying the text.
     }
 
@@ -45,7 +45,7 @@ class PlatformShareService implements ShareService {
         status: ShareStatus.copied,
         message: hasUrl ? 'Ссылка скопирована' : 'Текст скопирован',
       );
-    } catch (_) {
+    } on Object catch (_) {
       return const ShareResult(
         status: ShareStatus.failed,
         message: 'Не удалось поделиться',

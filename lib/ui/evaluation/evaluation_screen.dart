@@ -4,9 +4,12 @@ import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/domain/utils/season_weather.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
+
+import '../common/labels.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Local outfit scoring: pick wardrobe items, run the style engine, save.
@@ -65,7 +68,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         _items = items;
         _loading = false;
       });
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -131,7 +134,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
       setState(() => _saved = true);
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -315,14 +318,14 @@ class _EvaluationContextBarState extends State<_EvaluationContextBar> {
   void initState() {
     super.initState();
     _context = widget.initial;
-    if (!_allowedWeathers(_context.season).contains(_context.weather)) {
+    if (!allowedWeathersFor(_context.season).contains(_context.weather)) {
       _context = _context.copyWith(weather: Weather.cloudy);
     }
   }
 
   void _update(OutfitContext next) {
     var fixed = next;
-    if (!_allowedWeathers(fixed.season).contains(fixed.weather)) {
+    if (!allowedWeathersFor(fixed.season).contains(fixed.weather)) {
       fixed = fixed.copyWith(weather: Weather.cloudy);
     }
     setState(() => _context = fixed);
@@ -349,7 +352,7 @@ class _EvaluationContextBarState extends State<_EvaluationContextBar> {
               for (final season in Season.values)
                 _buildChip(
                   key: Key('season-${season.name}'),
-                  label: _seasonLabel(season),
+                  label: seasonLabel(season),
                   selected: _context.season == season,
                   onTap: () => _update(_context.copyWith(season: season)),
                 ),
@@ -360,10 +363,10 @@ class _EvaluationContextBarState extends State<_EvaluationContextBar> {
             spacing: AppSpacing.xs,
             runSpacing: AppSpacing.xs,
             children: <Widget>[
-              for (final weather in _allowedWeathers(_context.season))
+              for (final weather in allowedWeathersFor(_context.season))
                 _buildChip(
                   key: Key('weather-${weather.name}'),
-                  label: _weatherLabel(weather),
+                  label: weatherLabel(weather),
                   selected: _context.weather == weather,
                   onTap: () => _update(_context.copyWith(weather: weather)),
                 ),
@@ -398,53 +401,5 @@ class _EvaluationContextBarState extends State<_EvaluationContextBar> {
         borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
       ),
     );
-  }
-
-  static List<Weather> _allowedWeathers(Season season) {
-    switch (season) {
-      case Season.summer:
-        return [
-          for (final weather in Weather.values)
-            if (weather != Weather.snow) weather,
-        ];
-      case Season.winter:
-        return [
-          for (final weather in Weather.values)
-            if (weather != Weather.hot) weather,
-        ];
-      case Season.spring:
-      case Season.autumn:
-        return Weather.values;
-    }
-  }
-
-  static String _seasonLabel(Season season) {
-    switch (season) {
-      case Season.winter:
-        return 'Зима';
-      case Season.spring:
-        return 'Весна';
-      case Season.summer:
-        return 'Лето';
-      case Season.autumn:
-        return 'Осень';
-    }
-  }
-
-  static String _weatherLabel(Weather weather) {
-    switch (weather) {
-      case Weather.sunny:
-        return 'Солнечно';
-      case Weather.cloudy:
-        return 'Облачно';
-      case Weather.rain:
-        return 'Дождь';
-      case Weather.snow:
-        return 'Снег';
-      case Weather.hot:
-        return 'Жарко';
-      case Weather.cold:
-        return 'Холодно';
-    }
   }
 }

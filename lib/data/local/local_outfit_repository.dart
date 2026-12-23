@@ -6,6 +6,7 @@ import '../repositories/outfit_repository.dart';
 import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
+import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
 
 /// An [OutfitRepository] that keeps a JSON array of outfits in [LocalStorage].
@@ -20,7 +21,7 @@ class LocalOutfitRepository implements OutfitRepository, BatchOutfitRepository {
     this.changes,
   });
 
-  static const String storageKey = 'dressee.outfits.v1';
+  static const String storageKey = LocalStorageKeys.outfits;
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
@@ -132,7 +133,7 @@ class LocalOutfitRepository implements OutfitRepository, BatchOutfitRepository {
       return data;
     } on UnsupportedSchemaVersionException {
       rethrow;
-    } catch (_) {
+    } on Object catch (_) {
       return _OutfitData();
     }
   }

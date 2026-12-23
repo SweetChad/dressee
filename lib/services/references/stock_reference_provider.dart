@@ -61,7 +61,7 @@ class StockReferenceProvider {
     List<Map<String, dynamic>> entries;
     try {
       entries = await api.search(query);
-    } catch (_) {
+    } on Object catch (_) {
       return <ReferenceImage>[];
     }
 

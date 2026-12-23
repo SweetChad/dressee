@@ -12,7 +12,7 @@ import 'local_storage.dart';
 Future<LocalStorage> createPlatformLocalStorage() async {
   try {
     return WebLocalStorage();
-  } catch (_) {
+  } on Object catch (_) {
     return InMemoryLocalStorage();
   }
 }
@@ -28,7 +28,7 @@ class WebLocalStorage implements LocalStorage {
   Future<String?> read(String key) async {
     try {
       return _storage[key];
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
   }
@@ -43,7 +43,7 @@ class WebLocalStorage implements LocalStorage {
         throw const StorageQuotaException();
       }
       throw StorageUnavailableException(error.message);
-    } catch (error) {
+    } on Object catch (error) {
       throw StorageUnavailableException('$error');
     }
   }
@@ -52,7 +52,7 @@ class WebLocalStorage implements LocalStorage {
   Future<void> delete(String key) async {
     try {
       _storage.remove(key);
-    } catch (_) {
+    } on Object catch (_) {
       // Ignore security errors; a missing key is equivalent to absent data.
     }
   }

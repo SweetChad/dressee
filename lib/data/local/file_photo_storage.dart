@@ -57,7 +57,7 @@ class FilePhotoStorage implements PhotoStorage, PhotoStorageDeleter {
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (_) {
+    } on Object catch (_) {
       // The item is already gone; failing cleanup must not surface an error.
     }
   }

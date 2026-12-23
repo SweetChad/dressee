@@ -1,7 +1,7 @@
+import '../utils/hex_color.dart';
 import 'enums.dart';
 import 'json_utils.dart';
 
-final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 const Object _unset = Object();
 
 /// A single garment in the wardrobe.
@@ -105,7 +105,7 @@ class WardrobeItem {
       throw ArgumentError('colors must contain at least one color');
     }
     for (final color in colors) {
-      if (!_hexColorPattern.hasMatch(color)) {
+      if (!isValidHexColor(color)) {
         throw ArgumentError.value(
           color,
           'colors',

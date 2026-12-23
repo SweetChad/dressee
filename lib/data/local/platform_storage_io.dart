@@ -19,7 +19,7 @@ Future<LocalStorage> createPlatformLocalStorage() async {
       '${documents.path}${Platform.pathSeparator}dressee',
     );
     return await FileLocalStorage.open(directory.path);
-  } catch (_) {
+  } on Object catch (_) {
     return InMemoryLocalStorage();
   }
 }

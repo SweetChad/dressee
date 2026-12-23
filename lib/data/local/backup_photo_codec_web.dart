@@ -27,7 +27,7 @@ class _WebPhotoBackupCodec implements PhotoBackupCodec {
           : null;
       if (bytes == null) return null;
       return 'data:${_mime(bytes)};base64,${base64Encode(bytes)}';
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
   }

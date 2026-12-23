@@ -59,7 +59,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
     final String path;
     try {
       path = await _photoStorage.persist(pickedPath);
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -162,6 +162,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                             child: PhotoPreview(
                               key: const Key('add-outfit-photo-preview'),
                               path: _photoPath!,
+                              semanticLabel: 'Фото образа',
                             ),
                           ),
                         ),

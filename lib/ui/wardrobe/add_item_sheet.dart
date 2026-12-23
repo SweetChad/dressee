@@ -1,5 +1,6 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -9,11 +10,10 @@ import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'category_labels.dart';
+import '../common/labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
-final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// Bottom-sheet form for adding or editing a wardrobe item by hand or by photo.
@@ -121,7 +121,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       final String path;
       try {
         path = await _photoStorage.persist(pickedPath);
-      } catch (_) {
+      } on Object catch (_) {
         if (!mounted) {
           return;
         }
@@ -160,7 +160,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       });
       _categoryFieldKey.currentState?.didChange(primary.category);
       _patternFieldKey.currentState?.didChange(primary.pattern);
-    } catch (_) {
+    } on Object catch (_) {
       if (!mounted) {
         return;
       }
@@ -174,23 +174,6 @@ class _AddItemSheetState extends State<AddItemSheet> {
     }
   }
 
-  List<String>? _parseColors(String raw) {
-    final parts = raw
-        .split(',')
-        .map((color) => color.trim())
-        .where((color) => color.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) {
-      return null;
-    }
-    for (final color in parts) {
-      if (!_hexColorPattern.hasMatch(color)) {
-        return null;
-      }
-    }
-    return parts;
-  }
-
   List<String> _parseTags(String raw) {
     return raw
         .split(',')
@@ -201,7 +184,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
 
   void _save() {
     final name = _nameController.text.trim();
-    final colors = _parseColors(_colorController.text);
+    final colors = parseHexColors(_colorController.text);
 
     final nameError = name.isEmpty ? 'Укажите название' : null;
     final colorError = colors == null ? 'Формат: #RRGGBB' : null;
@@ -295,6 +278,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                             child: PhotoPreview(
                               key: const Key('add-item-photo-preview'),
                               path: _photoPath!,
+                              semanticLabel: 'Фото вещи',
                             ),
                           ),
                         ),

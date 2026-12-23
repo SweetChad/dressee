@@ -3,6 +3,7 @@ import 'package:dressee/data/local/local_data_changes.dart';
 import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
@@ -14,12 +15,11 @@ import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
+import '../common/labels.dart';
 import 'batch_add_sheet.dart';
-import 'category_labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
-final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// Catalogue screen listing wardrobe items and offering photo/manual creation.
@@ -112,7 +112,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         _items = items;
         _loading = false;
       });
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -184,7 +184,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       for (final item in items) {
         await widget.repository.save(item);
       }
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -208,7 +208,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   Future<void> _saveItem(WardrobeItem item) async {
     try {
       await widget.repository.save(item);
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -261,7 +261,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     }
     try {
       await widget.repository.delete(item.id);
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -295,14 +295,14 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
           if (savedOutfits.any((outfit) => outfit.photoPath == photoPath)) {
             return;
           }
-        } catch (_) {
+        } on Object catch (_) {
           // If outfits cannot be checked, keep the photo rather than risk
           // deleting a file that is still in use.
           return;
         }
       }
       await (storage as PhotoStorageDeleter).delete(photoPath);
-    } catch (_) {
+    } on Object catch (_) {
       // Cleanup is best-effort; the item itself is already removed.
     }
   }
@@ -323,7 +323,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
           return;
         }
         result = await _recognition.recognizeOutfit(pickedPath);
-      } catch (_) {
+      } on Object catch (_) {
         if (!mounted) {
           return;
         }
@@ -334,7 +334,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       final String path;
       try {
         path = await _photoStorage.persist(pickedPath);
-      } catch (_) {
+      } on Object catch (_) {
         if (!mounted) {
           return;
         }
@@ -358,7 +358,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         for (final item in items) {
           await widget.repository.save(item);
         }
-      } catch (_) {
+      } on Object catch (_) {
         if (!mounted) {
           return;
         }
@@ -548,6 +548,7 @@ class _WardrobeItemCard extends StatelessWidget {
                   child: PhotoPreview(
                     key: Key('wardrobe-photo-${item.id}'),
                     path: item.photoPath!,
+                    semanticLabel: 'Фото: ${item.name}',
                   ),
                 ),
               ),
@@ -760,8 +761,6 @@ class _ErrorState extends StatelessWidget {
 }
 
 Color? _parseHexColor(String hex) {
-  if (!_hexColorPattern.hasMatch(hex)) {
-    return null;
-  }
-  return Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+  final rgb = parseHexRgb(hex);
+  return rgb == null ? null : Color(0xFF000000 | rgb);
 }

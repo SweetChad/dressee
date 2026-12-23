@@ -6,6 +6,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
 import 'local_storage.dart';
+import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
 
 /// A [LibraryRepository] that keeps favorites and history in [LocalStorage].
@@ -23,7 +24,7 @@ class LocalLibraryRepository implements LibraryRepository {
     this.changes,
   });
 
-  static const String storageKey = 'dressee.library.v1';
+  static const String storageKey = LocalStorageKeys.library;
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
@@ -165,7 +166,7 @@ class LocalLibraryRepository implements LibraryRepository {
       return data;
     } on UnsupportedSchemaVersionException {
       rethrow;
-    } catch (_) {
+    } on Object catch (_) {
       return _LibraryData.empty();
     }
   }

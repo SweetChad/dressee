@@ -82,7 +82,7 @@ class SyncService {
             mergedFavorites.conflicts +
             mergedHistory.conflicts,
       );
-    } catch (error) {
+    } on Object catch (error) {
       return SyncResult.failed(error.toString());
     }
   }

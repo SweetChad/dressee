@@ -133,7 +133,7 @@ abstract final class LocalDataMigrations {
     final Object? decoded;
     try {
       decoded = jsonDecode(raw);
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
 
@@ -189,7 +189,7 @@ abstract final class LocalDataMigrations {
       }
       try {
         migrated = step.migrate(migrated);
-      } catch (_) {
+      } on Object catch (_) {
         return null;
       }
       fromVersion = step.toVersion;
@@ -211,7 +211,7 @@ abstract final class LocalDataMigrations {
         await storage.write('$key$premigrateSuffix', raw);
       }
       await storage.write(key, jsonEncode(result));
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
     return result;

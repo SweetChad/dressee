@@ -10,7 +10,7 @@ import 'photo_storage.dart';
 Future<PhotoStorage> createPlatformPhotoStorage() async {
   try {
     return WebPhotoStorage();
-  } catch (_) {
+  } on Object catch (_) {
     return const PassthroughPhotoStorage();
   }
 }
@@ -43,7 +43,7 @@ class WebPhotoStorage implements PhotoStorage {
       }
       final mime = _detectMime(bytes);
       return 'data:$mime;base64,${base64Encode(bytes)}';
-    } catch (_) {
+    } on Object catch (_) {
       return sourcePath;
     }
   }

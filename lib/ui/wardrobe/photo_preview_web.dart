@@ -4,11 +4,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Displays a photo from a browser URL, including `blob:` and `data:` URLs.
 class PhotoPreview extends StatelessWidget {
-  const PhotoPreview({super.key, required this.path, this.width, this.height});
+  const PhotoPreview({
+    super.key,
+    required this.path,
+    this.width,
+    this.height,
+    this.semanticLabel,
+  });
 
   final String path;
   final double? width;
   final double? height;
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +29,7 @@ class PhotoPreview extends StatelessWidget {
     final cacheHeight = height == null
         ? null
         : (height * devicePixelRatio).round();
-    return LayoutBuilder(
+    final preview = LayoutBuilder(
       builder: (context, constraints) {
         final effectiveWidth =
             width ??
@@ -55,7 +62,7 @@ class PhotoPreview extends StatelessWidget {
                 errorBuilder: (_, _, _) =>
                     _Placeholder(width: width, height: height),
               );
-            } catch (_) {
+            } on Object catch (_) {
               // Fall through to the network image below.
             }
           }
@@ -70,6 +77,16 @@ class PhotoPreview extends StatelessWidget {
           errorBuilder: (_, _, _) => _Placeholder(width: width, height: height),
         );
       },
+    );
+    final label = semanticLabel;
+    if (label == null || label.isEmpty) {
+      return preview;
+    }
+    return Semantics(
+      container: true,
+      image: true,
+      label: label,
+      child: ExcludeSemantics(child: preview),
     );
   }
 }

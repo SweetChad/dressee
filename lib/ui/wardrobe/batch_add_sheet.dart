@@ -1,5 +1,6 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
@@ -9,11 +10,10 @@ import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'category_labels.dart';
+import '../common/labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
-final RegExp _hexColorPattern = RegExp(r'^#[0-9A-Fa-f]{6}$');
 const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// One editable row inside [BatchAddSheet].
@@ -81,7 +81,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
       final List<String> picked;
       try {
         picked = await widget.multiPhotoPicker();
-      } catch (_) {
+      } on Object catch (_) {
         if (!mounted) {
           return;
         }
@@ -115,14 +115,14 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
       if (result.items.isNotEmpty) {
         recognized = result.items.first;
       }
-    } catch (_) {
+    } on Object catch (_) {
       recognized = null;
     }
 
     var photoPath = sourcePath;
     try {
       photoPath = await widget.photoStorage.persist(sourcePath);
-    } catch (_) {
+    } on Object catch (_) {
       photoPath = sourcePath;
     }
 
@@ -153,23 +153,6 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     setState(() => _error = null);
   }
 
-  List<String>? _parseColors(String raw) {
-    final parts = raw
-        .split(',')
-        .map((color) => color.trim())
-        .where((color) => color.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) {
-      return null;
-    }
-    for (final color in parts) {
-      if (!_hexColorPattern.hasMatch(color)) {
-        return null;
-      }
-    }
-    return parts;
-  }
-
   void _save() {
     if (_drafts.isEmpty) {
       setState(() => _error = 'Добавьте хотя бы одно фото');
@@ -183,7 +166,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     }
     final colors = <List<String>>[];
     for (final draft in _drafts) {
-      final parsed = _parseColors(draft.color.text);
+      final parsed = parseHexColors(draft.color.text);
       if (parsed == null) {
         setState(() => _error = 'Формат: #RRGGBB');
         return;
@@ -219,65 +202,62 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
       child: SizedBox(
         height: media.size.height * 0.85,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.xl,
-                AppSpacing.xl,
-                AppSpacing.xl,
-                AppSpacing.md,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Быстрое добавление',
-                    style: theme.textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Выберите несколько фото — поля можно поправить перед '
-                    'сохранением.',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  OutlinedButton.icon(
-                    key: const Key('batch-add-pick'),
-                    onPressed: _picking ? null : _pickPhotos,
-                    icon: _picking
-                        ? const SizedBox(
-                            width: AppSpacing.lg,
-                            height: AppSpacing.lg,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.add_photo_alternate_outlined),
-                    label: const Text('Выбрать фото'),
-                  ),
-                  if (_error != null) ...<Widget>[
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      _error!,
-                      key: const Key('batch-add-error'),
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.danger,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
             Expanded(
               child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                  ),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                  AppSpacing.xl,
+                  AppSpacing.md,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'Быстрое добавление',
+                          style: theme.textTheme.headlineSmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Выберите несколько фото — поля можно поправить перед '
+                          'сохранением.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        OutlinedButton.icon(
+                          key: const Key('batch-add-pick'),
+                          onPressed: _picking ? null : _pickPhotos,
+                          icon: _picking
+                              ? const SizedBox(
+                                  width: AppSpacing.lg,
+                                  height: AppSpacing.lg,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.add_photo_alternate_outlined),
+                          label: const Text('Выбрать фото'),
+                        ),
+                        if (_error != null) ...<Widget>[
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            _error!,
+                            key: const Key('batch-add-error'),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.danger,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     for (var index = 0; index < _drafts.length; index++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.md),
@@ -292,9 +272,9 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                           onCategoryChanged: (category) => setState(
                             () => _drafts[index].category = category,
                           ),
-                            onPatternChanged: (pattern) => setState(
-                              () => _drafts[index].pattern = pattern,
-                            ),
+                          onPatternChanged: (pattern) => setState(
+                            () => _drafts[index].pattern = pattern,
+                          ),
                         ),
                       ),
                   ],
@@ -370,6 +350,7 @@ class _BatchDraftCard extends StatelessWidget {
                 child: PhotoPreview(
                   key: Key('batch-photo-$index'),
                   path: draft.photoPath,
+                  semanticLabel: 'Фото: ${draft.name.text}',
                 ),
               ),
             ),
@@ -389,7 +370,9 @@ class _BatchDraftCard extends StatelessWidget {
                     key: Key('batch-category-$index'),
                     initialValue: draft.category,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Категория'),
+                    decoration: const InputDecoration(
+                      labelText: 'Категория (предварительно)',
+                    ),
                     items: ItemCategory.values
                         .map(
                           (category) => DropdownMenuItem<ItemCategory>(

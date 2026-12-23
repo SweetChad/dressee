@@ -33,7 +33,7 @@ class RecommendationService {
     if (preferenceRepository != null) {
       try {
         feedback = await preferenceRepository.getAll();
-      } catch (_) {
+      } on Object catch (_) {
         feedback = const <OutfitFeedback>[];
       }
     }

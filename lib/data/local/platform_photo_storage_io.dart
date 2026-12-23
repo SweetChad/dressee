@@ -17,7 +17,7 @@ Future<PhotoStorage> createPlatformPhotoStorage() async {
       '${Platform.pathSeparator}photos',
     );
     return FilePhotoStorage(directory);
-  } catch (_) {
+  } on Object catch (_) {
     return const PassthroughPhotoStorage();
   }
 }

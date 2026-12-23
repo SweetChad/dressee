@@ -141,7 +141,7 @@ class FileLocalStorage
     try {
       await temporary.writeAsString(jsonEncode(journal), flush: true);
       await temporary.rename(file.path);
-    } catch (_) {
+    } on Object catch (_) {
       await _deleteIfExists(temporary);
       rethrow;
     }
@@ -174,11 +174,11 @@ class FileLocalStorage
         throw const FormatException('bad snapshot');
       }
       values = _decodeImportSnapshotValues(journal);
-    } catch (_) {
+    } on Object catch (_) {
       final timestamp = DateTime.now().microsecondsSinceEpoch;
       try {
         file.renameSync('${file.path}.corrupt-$timestamp');
-      } catch (_) {
+      } on Object catch (_) {
         // Leave the journal in place rather than blocking startup.
       }
       return;
@@ -199,7 +199,7 @@ class FileLocalStorage
         }
       }
       file.deleteSync();
-    } catch (_) {
+    } on Object catch (_) {
       // Recovery is best-effort; keep the journal for the next startup.
     }
   }
@@ -213,12 +213,12 @@ class FileLocalStorage
         if (entity is File && entity.path.endsWith('.tmp')) {
           try {
             await entity.delete();
-          } catch (_) {
+          } on Object catch (_) {
             // Ignore files we cannot remove; they are ignored on reads.
           }
         }
       }
-    } catch (_) {
+    } on Object catch (_) {
       // A startup cleanup failure must not prevent storage creation.
     }
   }
@@ -245,7 +245,7 @@ class FileLocalStorage
           journal['status'] == 'rolled_back') {
         try {
           await file.delete();
-        } catch (_) {
+        } on Object catch (_) {
           // Keeping the journal is harmless; it is cleaned next startup.
         }
         return;
@@ -254,11 +254,11 @@ class FileLocalStorage
         throw const FormatException('bad snapshot');
       }
       values = _decodeImportSnapshotValues(journal);
-    } catch (_) {
+    } on Object catch (_) {
       final timestamp = DateTime.now().microsecondsSinceEpoch;
       try {
         await file.rename('${file.path}.corrupt-$timestamp');
-      } catch (_) {
+      } on Object catch (_) {
         // Leave the journal in place rather than blocking startup.
       }
       return;
@@ -277,7 +277,7 @@ class FileLocalStorage
           try {
             await temporary.writeAsString(value, flush: true);
             await temporary.rename(target.path);
-          } catch (_) {
+          } on Object catch (_) {
             await _deleteIfExists(temporary);
             rethrow;
           }
@@ -285,10 +285,10 @@ class FileLocalStorage
       }
       try {
         await file.delete();
-      } catch (_) {
+      } on Object catch (_) {
         // Keeping the journal is harmless; it is cleaned next startup.
       }
-    } catch (_) {
+    } on Object catch (_) {
       // Recovery is best-effort; keep the journal for the next startup.
     }
   }
@@ -298,7 +298,7 @@ class FileLocalStorage
       if (file.existsSync()) {
         file.deleteSync();
       }
-    } catch (_) {
+    } on Object catch (_) {
       // Best-effort cleanup.
     }
   }
@@ -358,7 +358,7 @@ class FileLocalStorage
       }
 
       await temporary.rename(file.path);
-    } catch (_) {
+    } on Object catch (_) {
       await _deleteIfExists(temporary);
       rethrow;
     }
@@ -371,7 +371,7 @@ class FileLocalStorage
     try {
       await temporary.writeAsString(value, flush: true);
       await temporary.rename(target.path);
-    } catch (_) {
+    } on Object catch (_) {
       await _deleteIfExists(temporary);
       rethrow;
     }
@@ -396,7 +396,7 @@ class FileLocalStorage
         return null;
       }
       return await file.readAsString();
-    } catch (_) {
+    } on Object catch (_) {
       return null;
     }
   }
@@ -418,7 +418,7 @@ class FileLocalStorage
       final suffix = DateTime.now().microsecondsSinceEpoch;
       final target = File('${file.path}.corrupt-$suffix');
       await file.rename(target.path);
-    } catch (_) {
+    } on Object catch (_) {
       // Keeping the damaged file is best-effort; recovery still proceeds.
     }
   }
@@ -428,7 +428,7 @@ class FileLocalStorage
       if (await file.exists()) {
         await file.delete();
       }
-    } catch (_) {
+    } on Object catch (_) {
       // Best-effort cleanup.
     }
   }
@@ -439,12 +439,12 @@ class FileLocalStorage
         if (entity is File && entity.path.endsWith('.tmp')) {
           try {
             entity.deleteSync();
-          } catch (_) {
+          } on Object catch (_) {
             // Ignore files we cannot remove; they are ignored on reads.
           }
         }
       }
-    } catch (_) {
+    } on Object catch (_) {
       // A startup cleanup failure must not prevent storage creation.
     }
   }
@@ -460,7 +460,7 @@ class FileLocalStorage
       return true;
     } on FormatException {
       return false;
-    } catch (_) {
+    } on Object catch (_) {
       return false;
     }
   }

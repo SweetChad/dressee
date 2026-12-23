@@ -86,7 +86,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _outfits = outfits;
         _loading = false;
       });
-    } catch (error) {
+    } on Object catch (error) {
       if (!mounted) {
         return;
       }
@@ -100,7 +100,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _removeFavorite(String outfitId) async {
     try {
       await widget.library.removeFavorite(outfitId);
-    } catch (error) {
+    } on Object catch (error) {
       if (mounted) {
         _showBackupMessage(
           storageErrorMessage(error, 'Не удалось удалить из избранного'),
@@ -117,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _clearHistory() async {
     try {
       await widget.library.clearHistory();
-    } catch (error) {
+    } on Object catch (error) {
       if (mounted) {
         _showBackupMessage(
           storageErrorMessage(error, 'Не удалось очистить историю'),
@@ -139,7 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         try {
           await widget.backupReminders?.recordBackupCreated(DateTime.now());
           widget.onBackupCreated?.call();
-        } catch (_) {
+        } on Object catch (_) {
           // A reminder bookkeeping failure must not hide the backup success.
         }
       }
@@ -147,7 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _showBackupMessage(
         saved ? 'Резервная копия сохранена' : 'Не удалось сохранить файл',
       );
-    } catch (_) {
+    } on Object catch (_) {
       if (mounted) _showBackupMessage('Не удалось создать резервную копию');
     }
   }
@@ -205,7 +205,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         _showBackupMessage(error.message.toString());
       }
-    } catch (_) {
+    } on Object catch (_) {
       if (mounted) {
         _showBackupMessage('Не удалось импортировать резервную копию');
       }
@@ -494,6 +494,7 @@ class _OutfitCard extends StatelessWidget {
                   child: PhotoPreview(
                     key: Key('outfit-photo-${outfit.id}'),
                     path: outfit.photoPath!,
+                    semanticLabel: 'Фото образа: ${outfit.name}',
                   ),
                 ),
               ),

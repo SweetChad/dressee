@@ -5,6 +5,7 @@ import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 import '../local/local_data_changes.dart';
 import '../local/local_data_migrations.dart';
 import '../local/local_storage.dart';
+import '../local/local_storage_keys.dart';
 import '../local/local_write_queue.dart';
 import 'backup_reminder_repository.dart';
 import 'preference_repository.dart';
@@ -19,7 +20,7 @@ class LocalPreferenceRepository
     this.changes,
   });
 
-  static const String storageKey = 'dressee.preferences.v1';
+  static const String storageKey = LocalStorageKeys.preferences;
   static const String backupReminderKey = 'dressee.backup_reminder.v1';
 
   final LocalStorage storage;
@@ -69,7 +70,7 @@ class LocalPreferenceRepository
         lastBackupAt: parseDate(decoded['lastBackupAt']),
         snoozedUntil: parseDate(decoded['snoozedUntil']),
       );
-    } catch (_) {
+    } on Object catch (_) {
       return const BackupReminderSettings();
     }
   }
@@ -152,7 +153,7 @@ class LocalPreferenceRepository
       return data;
     } on UnsupportedSchemaVersionException {
       rethrow;
-    } catch (_) {
+    } on Object catch (_) {
       return _PreferenceData();
     }
   }

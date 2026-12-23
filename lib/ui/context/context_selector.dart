@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/domain/utils/season_weather.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
+
+import '../common/labels.dart';
 
 /// Manual season, weather and day-part selector for outfit context.
 class ContextSelector extends StatefulWidget {
@@ -49,14 +52,14 @@ class _ContextSelectorState extends State<ContextSelector> {
   void initState() {
     super.initState();
     _context = widget.initial;
-    if (!_allowedWeathers(_context.season).contains(_context.weather)) {
+    if (!allowedWeathersFor(_context.season).contains(_context.weather)) {
       _context = _context.copyWith(weather: Weather.cloudy);
     }
   }
 
   void _update(OutfitContext next) {
     var fixed = next;
-    if (!_allowedWeathers(fixed.season).contains(fixed.weather)) {
+    if (!allowedWeathersFor(fixed.season).contains(fixed.weather)) {
       fixed = fixed.copyWith(weather: Weather.cloudy);
     }
     setState(() => _context = fixed);
@@ -236,18 +239,18 @@ class _ContextSelectorState extends State<ContextSelector> {
             _buildChip(
               context,
               key: Key('season-${season.name}'),
-              label: _seasonLabel(season),
+              label: seasonLabel(season),
               selected: _context.season == season,
               onTap: () => _update(_context.copyWith(season: season)),
             ),
         ];
       case 1:
         return [
-          for (final weather in _allowedWeathers(_context.season))
+          for (final weather in allowedWeathersFor(_context.season))
             _buildChip(
               context,
               key: Key('weather-${weather.name}'),
-              label: _weatherLabel(weather),
+              label: weatherLabel(weather),
               selected: _context.weather == weather,
               onTap: () => _update(_context.copyWith(weather: weather)),
             ),
@@ -258,7 +261,7 @@ class _ContextSelectorState extends State<ContextSelector> {
             _buildChip(
               context,
               key: Key('daypart-${dayPart.name}'),
-              label: _dayPartLabel(dayPart),
+              label: dayPartLabel(dayPart),
               selected: _context.dayPart == dayPart,
               onTap: () => _update(_context.copyWith(dayPart: dayPart)),
             ),
@@ -269,7 +272,7 @@ class _ContextSelectorState extends State<ContextSelector> {
             _buildChip(
               context,
               key: Key('occasion-${occasion.name}'),
-              label: _occasionLabel(occasion),
+              label: occasionLabel(occasion),
               selected: _context.occasion == occasion,
               onTap: () => _update(_context.copyWith(occasion: occasion)),
             ),
@@ -332,7 +335,7 @@ class _ContextSelectorState extends State<ContextSelector> {
     );
   }
 
-  static String _seasonLabel(Season season) {
+  static String seasonLabel(Season season) {
     switch (season) {
       case Season.winter:
         return 'Зима';
@@ -342,71 +345,6 @@ class _ContextSelectorState extends State<ContextSelector> {
         return 'Лето';
       case Season.autumn:
         return 'Осень';
-    }
-  }
-
-  static List<Weather> _allowedWeathers(Season season) {
-    switch (season) {
-      case Season.summer:
-        return [
-          for (final weather in Weather.values)
-            if (weather != Weather.snow) weather,
-        ];
-      case Season.winter:
-        return [
-          for (final weather in Weather.values)
-            if (weather != Weather.hot) weather,
-        ];
-      case Season.spring:
-      case Season.autumn:
-        return Weather.values;
-    }
-  }
-
-  static String _weatherLabel(Weather weather) {
-    switch (weather) {
-      case Weather.sunny:
-        return 'Солнечно';
-      case Weather.cloudy:
-        return 'Облачно';
-      case Weather.rain:
-        return 'Дождь';
-      case Weather.snow:
-        return 'Снег';
-      case Weather.hot:
-        return 'Жарко';
-      case Weather.cold:
-        return 'Холодно';
-    }
-  }
-
-  static String _dayPartLabel(DayPart dayPart) {
-    switch (dayPart) {
-      case DayPart.morning:
-        return 'Утро';
-      case DayPart.day:
-        return 'День';
-      case DayPart.evening:
-        return 'Вечер';
-      case DayPart.night:
-        return 'Ночь';
-    }
-  }
-
-  static String _occasionLabel(Occasion occasion) {
-    switch (occasion) {
-      case Occasion.everyday:
-        return 'Повседневный';
-      case Occasion.work:
-        return 'Работа';
-      case Occasion.date:
-        return 'Свидание';
-      case Occasion.sport:
-        return 'Спорт';
-      case Occasion.evening:
-        return 'Вечерний выход';
-      case Occasion.travel:
-        return 'Поездка';
     }
   }
 }
