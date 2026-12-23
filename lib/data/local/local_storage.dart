@@ -29,6 +29,21 @@ class StorageUnavailableException implements Exception {
       'StorageUnavailableException${message == null ? '' : ': $message'}';
 }
 
+/// Raised when stored data is non-empty and cannot be read at all.
+///
+/// Repositories enter read-only mode in this state so the damaged value is
+/// never overwritten by the next save or delete.
+class LocalStorageReadOnlyException implements Exception {
+  const LocalStorageReadOnlyException(this.key);
+
+  final String key;
+
+  @override
+  String toString() =>
+      'Данные в хранилище ($key) не читаются. Репозиторий переведён в режим '
+      '«только чтение»: сохранение и удаление отключены, файл не изменяется.';
+}
+
 /// Returns a user-facing local storage error message for [error].
 String storageErrorMessage(Object error, String fallback) {
   if (error is StorageQuotaException) {

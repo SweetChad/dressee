@@ -5,6 +5,7 @@ import 'package:dressee/domain/models/models.dart';
 
 import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
+import 'local_record_quarantine.dart';
 import 'local_storage.dart';
 import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
@@ -15,8 +16,10 @@ import 'local_write_queue.dart';
 /// snapshot, mutates it and writes it back, so separate instances over the same
 /// storage observe each other's writes and survive an application restart.
 ///
-/// Missing, corrupt or wrongly shaped data is treated as an empty library
-/// instead of throwing; the next write replaces it with a valid snapshot.
+/// Records are parsed one by one: unparseable entries are moved to a separate
+/// quarantine key while valid ones stay available. If the stored value cannot
+/// be read at all, the repository switches to read-only mode and refuses to
+/// overwrite it.
 class LocalLibraryRepository implements LibraryRepository {
   LocalLibraryRepository({
     required this.storage,
@@ -25,6 +28,7 @@ class LocalLibraryRepository implements LibraryRepository {
   });
 
   static const String storageKey = LocalStorageKeys.library;
+  static const String quarantineKey = '$storageKey.quarantine';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
@@ -54,6 +58,7 @@ class LocalLibraryRepository implements LibraryRepository {
   Future<void> addFavorite(Outfit outfit) {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       data.favorites[outfit.id] = outfit;
       await _persist(data);
     });
@@ -63,6 +68,7 @@ class LocalLibraryRepository implements LibraryRepository {
   Future<void> removeFavorite(String outfitId) {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       if (data.favorites.remove(outfitId) == null) {
         return;
       }
@@ -88,6 +94,7 @@ class LocalLibraryRepository implements LibraryRepository {
   Future<void> addToHistory(Outfit outfit, DateTime shownAt) {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       data.history[outfit.id] = HistoryEntry(outfit: outfit, shownAt: shownAt);
       await _persist(data);
     });
@@ -97,6 +104,7 @@ class LocalLibraryRepository implements LibraryRepository {
   Future<void> clearHistory() {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       if (data.history.isEmpty) {
         return;
       }
@@ -106,8 +114,16 @@ class LocalLibraryRepository implements LibraryRepository {
     });
   }
 
+  void _ensureWritable(_LibraryData data) {
+    if (data.readOnly) {
+      throw const LocalStorageReadOnlyException(storageKey);
+    }
+  }
+
   Future<_LibraryData> _load() async {
     try {
+      final storedRaw = await storage.read(storageKey);
+      final hasStoredContent = storedRaw != null && storedRaw.trim().isNotEmpty;
       final decoded = await LocalDataMigrations.loadCurrent(
         storage: storage,
         key: storageKey,
@@ -116,12 +132,14 @@ class LocalLibraryRepository implements LibraryRepository {
         notifier: schemaNotices,
       );
       if (decoded == null) {
-        return _LibraryData.empty();
+        return hasStoredContent
+            ? _LibraryData.empty(readOnly: true)
+            : _LibraryData.empty();
       }
       final rawFavorites = decoded['favorites'];
       final rawHistory = decoded['history'];
       if (rawFavorites is! List || rawHistory is! List) {
-        return _LibraryData.empty();
+        return _LibraryData.empty(readOnly: true);
       }
       final data = _LibraryData.empty();
       for (final entry in decoded.entries) {
@@ -134,40 +152,63 @@ class LocalLibraryRepository implements LibraryRepository {
       }
       for (final element in rawFavorites) {
         if (element is! Map) {
-          return _LibraryData.empty();
+          data.broken.add(
+            QuarantinedLocalRecord(dataset: 'favorites', raw: element),
+          );
+          continue;
         }
         final raw = Map<String, dynamic>.from(element);
-        final outfit = Outfit.fromJson(raw);
-        data.favorites[outfit.id] = outfit;
-        data.favoriteRecords[outfit.id] = raw;
+        try {
+          final outfit = Outfit.fromJson(raw);
+          data.favorites[outfit.id] = outfit;
+          data.favoriteRecords[outfit.id] = raw;
+        } on Object catch (_) {
+          data.broken.add(
+            QuarantinedLocalRecord(dataset: 'favorites', raw: raw),
+          );
+        }
       }
       for (final element in rawHistory) {
         if (element is! Map) {
-          return _LibraryData.empty();
+          data.broken.add(
+            QuarantinedLocalRecord(dataset: 'history', raw: element),
+          );
+          continue;
         }
         final raw = Map<String, dynamic>.from(element);
-        final rawOutfit = raw['outfit'];
-        if (rawOutfit is! Map) {
-          return _LibraryData.empty();
+        try {
+          final rawOutfit = raw['outfit'];
+          if (rawOutfit is! Map) {
+            throw const FormatException('history outfit must be an object');
+          }
+          final outfitMap = Map<String, dynamic>.from(rawOutfit);
+          final outfit = Outfit.fromJson(outfitMap);
+          final shownAt = DateTime.tryParse('${raw['shownAt']}');
+          if (shownAt == null) {
+            throw const FormatException('history shownAt is invalid');
+          }
+          data.history[outfit.id] = HistoryEntry(
+            outfit: outfit,
+            shownAt: shownAt,
+          );
+          data.historyRecords[outfit.id] = raw;
+          data.historyOutfitRecords[outfit.id] = outfitMap;
+        } on Object catch (_) {
+          data.broken.add(QuarantinedLocalRecord(dataset: 'history', raw: raw));
         }
-        final outfitMap = Map<String, dynamic>.from(rawOutfit);
-        final outfit = Outfit.fromJson(outfitMap);
-        final shownAt = DateTime.tryParse('${raw['shownAt']}');
-        if (shownAt == null) {
-          return _LibraryData.empty();
+      }
+      if (data.broken.isNotEmpty) {
+        try {
+          await LocalRecordQuarantine.record(storage, storageKey, data.broken);
+        } on Object catch (_) {
+          // Broken records remain in the main value and are retried on save.
         }
-        data.history[outfit.id] = HistoryEntry(
-          outfit: outfit,
-          shownAt: shownAt,
-        );
-        data.historyRecords[outfit.id] = raw;
-        data.historyOutfitRecords[outfit.id] = outfitMap;
       }
       return data;
     } on UnsupportedSchemaVersionException {
       rethrow;
     } on Object catch (_) {
-      return _LibraryData.empty();
+      return _LibraryData.empty(readOnly: true);
     }
   }
 
@@ -203,19 +244,28 @@ class LocalLibraryRepository implements LibraryRepository {
       'favorites': favorites,
       'history': history,
     });
+    if (data.broken.isNotEmpty) {
+      await LocalRecordQuarantine.record(storage, storageKey, data.broken);
+    }
     await storage.write(storageKey, encoded);
     changes?.notifyChanged();
   }
 }
 
 class _LibraryData {
-  _LibraryData({required this.favorites, required this.history});
+  _LibraryData({
+    required this.favorites,
+    required this.history,
+    this.readOnly = false,
+  });
 
-  factory _LibraryData.empty() => _LibraryData(
+  factory _LibraryData.empty({bool readOnly = false}) => _LibraryData(
     favorites: <String, Outfit>{},
     history: <String, HistoryEntry>{},
+    readOnly: readOnly,
   );
 
+  final bool readOnly;
   final Map<String, Outfit> favorites;
   final Map<String, HistoryEntry> history;
   final Map<String, Map<String, dynamic>> favoriteRecords =
@@ -225,4 +275,5 @@ class _LibraryData {
   final Map<String, Map<String, dynamic>> historyOutfitRecords =
       <String, Map<String, dynamic>>{};
   final Map<String, dynamic> extraFields = <String, dynamic>{};
+  final List<QuarantinedLocalRecord> broken = <QuarantinedLocalRecord>[];
 }

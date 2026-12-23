@@ -5,6 +5,7 @@ import 'package:dressee/domain/models/models.dart';
 import '../repositories/wardrobe_repository.dart';
 import 'local_data_changes.dart';
 import 'local_data_migrations.dart';
+import 'local_record_quarantine.dart';
 import 'local_storage.dart';
 import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
@@ -14,6 +15,11 @@ import 'local_write_queue.dart';
 /// Every method loads the current snapshot, mutates it and writes it back, so
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
+///
+/// Records are parsed one by one: unparseable records are moved to a separate
+/// quarantine key while valid ones stay available. If the stored value cannot
+/// be read at all, the repository switches to read-only mode and refuses to
+/// overwrite it.
 class LocalWardrobeRepository
     implements WardrobeRepository, BatchWardrobeRepository {
   LocalWardrobeRepository({
@@ -23,6 +29,7 @@ class LocalWardrobeRepository
   });
 
   static const String storageKey = LocalStorageKeys.wardrobe;
+  static const String quarantineKey = '$storageKey.quarantine';
 
   final LocalStorage storage;
   final SchemaVersionNotifier? schemaNotices;
@@ -52,6 +59,7 @@ class LocalWardrobeRepository
   Future<void> save(WardrobeItem item) {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       data.items[item.id] = item;
       await _persist(data);
     });
@@ -65,6 +73,7 @@ class LocalWardrobeRepository
     }
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       for (final item in batch) {
         data.items[item.id] = item;
       }
@@ -76,6 +85,7 @@ class LocalWardrobeRepository
   Future<void> delete(String id) {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
+      _ensureWritable(data);
       if (data.items.remove(id) == null) {
         return;
       }
@@ -84,8 +94,16 @@ class LocalWardrobeRepository
     });
   }
 
+  void _ensureWritable(_WardrobeData data) {
+    if (data.readOnly) {
+      throw const LocalStorageReadOnlyException(storageKey);
+    }
+  }
+
   Future<_WardrobeData> _load() async {
     try {
+      final storedRaw = await storage.read(storageKey);
+      final hasStoredContent = storedRaw != null && storedRaw.trim().isNotEmpty;
       final decoded = await LocalDataMigrations.loadCurrent(
         storage: storage,
         key: storageKey,
@@ -94,27 +112,43 @@ class LocalWardrobeRepository
         notifier: schemaNotices,
       );
       if (decoded == null) {
-        return _WardrobeData();
+        return hasStoredContent
+            ? _WardrobeData(readOnly: true)
+            : _WardrobeData();
       }
       final rawItems = decoded[LocalDataMigrations.itemsField];
       if (rawItems is! List) {
-        return _WardrobeData();
+        return _WardrobeData(readOnly: true);
       }
       final data = _WardrobeData();
       for (final element in rawItems) {
         if (element is! Map) {
-          return _WardrobeData();
+          data.broken.add(
+            QuarantinedLocalRecord(dataset: 'items', raw: element),
+          );
+          continue;
         }
         final raw = Map<String, dynamic>.from(element);
-        final item = WardrobeItem.fromJson(raw);
-        data.items[item.id] = item;
-        data.rawRecords[item.id] = raw;
+        try {
+          final item = WardrobeItem.fromJson(raw);
+          data.items[item.id] = item;
+          data.rawRecords[item.id] = raw;
+        } on Object catch (_) {
+          data.broken.add(QuarantinedLocalRecord(dataset: 'items', raw: raw));
+        }
+      }
+      if (data.broken.isNotEmpty) {
+        try {
+          await LocalRecordQuarantine.record(storage, storageKey, data.broken);
+        } on Object catch (_) {
+          // Broken records remain in the main value and are retried on save.
+        }
       }
       return data;
     } on UnsupportedSchemaVersionException {
       rethrow;
     } on Object catch (_) {
-      return _WardrobeData();
+      return _WardrobeData(readOnly: true);
     }
   }
 
@@ -130,13 +164,20 @@ class LocalWardrobeRepository
       LocalDataMigrations.versionField: LocalDataMigrations.currentVersion,
       LocalDataMigrations.itemsField: records,
     });
+    if (data.broken.isNotEmpty) {
+      await LocalRecordQuarantine.record(storage, storageKey, data.broken);
+    }
     await storage.write(storageKey, encoded);
     changes?.notifyChanged();
   }
 }
 
 class _WardrobeData {
+  _WardrobeData({this.readOnly = false});
+
+  final bool readOnly;
   final Map<String, WardrobeItem> items = <String, WardrobeItem>{};
   final Map<String, Map<String, dynamic>> rawRecords =
       <String, Map<String, dynamic>>{};
+  final List<QuarantinedLocalRecord> broken = <QuarantinedLocalRecord>[];
 }

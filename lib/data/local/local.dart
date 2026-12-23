@@ -4,6 +4,7 @@ export 'local_data_changes.dart';
 export 'local_data_migrations.dart';
 export 'local_library_repository.dart';
 export 'local_outfit_repository.dart';
+export 'local_record_quarantine.dart';
 export 'local_storage.dart';
 export 'local_storage_keys.dart';
 export 'local_wardrobe_repository.dart';
