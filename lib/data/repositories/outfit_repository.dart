@@ -18,6 +18,8 @@ abstract interface class OutfitRepository {
 /// outfits in a single storage write.
 abstract interface class BatchOutfitRepository {
   Future<void> markManyShown(Iterable<String> ids, DateTime shownAt);
+
+  Future<void> saveMany(Iterable<Outfit> outfits);
 }
 
 /// Marks several outfits as shown, using one batch write when supported.

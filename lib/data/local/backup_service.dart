@@ -70,12 +70,24 @@ class BackupService {
 
   static const String formatName = 'dressee-backup';
   static const int currentVersion = 1;
+  static const int compactVersion = 2;
 
   final LocalStorage storage;
   final PhotoBackupCodec photos;
   final LocalDataChanges? changes;
 
-  Future<String> exportJson() async {
+  /// Exports the legacy version 1 archive with embedded per-record photos.
+  Future<String> exportJson() =>
+      _export(version: currentVersion, embedRecordPhotos: true);
+
+  /// Exports version 2, storing each photo only once under the root `photos`.
+  Future<String> exportV2Json() =>
+      _export(version: compactVersion, embedRecordPhotos: false);
+
+  Future<String> _export({
+    required int version,
+    required bool embedRecordPhotos,
+  }) async {
     final raw = <String, String?>{
       for (final key in LocalBackupKeys.all) key: await storage.read(key),
     };
@@ -113,23 +125,27 @@ class BackupService {
       }
     }
 
+    Map<String, dynamic> encodeRecord(Map<String, dynamic> record) {
+      return embedRecordPhotos ? _encodePhoto(record, photosByPath) : record;
+    }
+
     return const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
       'format': formatName,
-      'version': currentVersion,
+      'version': version,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'wardrobe': wardrobe
-          .map((item) => _encodePhoto(item.toJson(), photosByPath))
+          .map((item) => encodeRecord(item.toJson()))
           .toList(),
       'outfits': outfits
-          .map((outfit) => _encodePhoto(outfit.toJson(), photosByPath))
+          .map((outfit) => encodeRecord(outfit.toJson()))
           .toList(),
       'favorites': library.favorites.values
-          .map((outfit) => _encodePhoto(outfit.toJson(), photosByPath))
+          .map((outfit) => encodeRecord(outfit.toJson()))
           .toList(),
       'history': library.history.values
           .map(
             (entry) => <String, dynamic>{
-              'outfit': _encodePhoto(entry.outfit.toJson(), photosByPath),
+              'outfit': encodeRecord(entry.outfit.toJson()),
               'shownAt': entry.shownAt.toIso8601String(),
             },
           )
@@ -288,9 +304,11 @@ class BackupService {
       if (root['format'] != formatName) {
         throw const FormatException('Это не резервная копия dressee');
       }
-      if (root['version'] != currentVersion) {
+      final version = root['version'];
+      if (version != currentVersion && version != compactVersion) {
         throw const FormatException('Версия резервной копии не поддерживается');
       }
+      final allowRootPhotoReferences = version == compactVersion;
 
       List<Map<String, dynamic>> mapList(String key) {
         final value = root[key];
@@ -325,13 +343,31 @@ class BackupService {
       }
 
       final wardrobe = rawWardrobe
-          .map((record) => _validatePhoto(record, photos))
+          .map(
+            (record) => _validatePhoto(
+              record,
+              photos,
+              allowRootReference: allowRootPhotoReferences,
+            ),
+          )
           .toList();
       final outfits = rawOutfits
-          .map((record) => _validatePhoto(record, photos))
+          .map(
+            (record) => _validatePhoto(
+              record,
+              photos,
+              allowRootReference: allowRootPhotoReferences,
+            ),
+          )
           .toList();
       final favorites = rawFavorites
-          .map((record) => _validatePhoto(record, photos))
+          .map(
+            (record) => _validatePhoto(
+              record,
+              photos,
+              allowRootReference: allowRootPhotoReferences,
+            ),
+          )
           .toList();
       for (final record in wardrobe) {
         WardrobeItem.fromJson(record);
@@ -348,6 +384,7 @@ class BackupService {
         final outfit = _validatePhoto(
           Map<String, dynamic>.from(entry['outfit'] as Map),
           photos,
+          allowRootReference: allowRootPhotoReferences,
         );
         Outfit.fromJson(outfit);
         history.add(<String, dynamic>{
@@ -391,8 +428,9 @@ class BackupService {
 
   Map<String, dynamic> _validatePhoto(
     Map<String, dynamic> record,
-    Map<String, String> photos,
-  ) {
+    Map<String, String> photos, {
+    bool allowRootReference = false,
+  }) {
     final copy = Map<String, dynamic>.from(record);
     final embedded = copy.remove('photoData');
     final path = copy['photoPath'];
@@ -405,6 +443,10 @@ class BackupService {
       final registered = photos[path];
       if (registered != embedded) {
         throw const FormatException('Фото отсутствует в архиве');
+      }
+    } else if (allowRootReference) {
+      if (path is String && _isPhotoPath(path) && !photos.containsKey(path)) {
+        throw const FormatException('В архиве отсутствует файл фото');
       }
     } else if (path case final String value when !value.startsWith('data:')) {
       throw const FormatException('В архиве отсутствует файл фото');

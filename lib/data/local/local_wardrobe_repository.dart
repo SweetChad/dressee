@@ -14,7 +14,8 @@ import 'local_write_queue.dart';
 /// Every method loads the current snapshot, mutates it and writes it back, so
 /// separate instances over the same storage observe each other's writes and
 /// survive an application restart.
-class LocalWardrobeRepository implements WardrobeRepository {
+class LocalWardrobeRepository
+    implements WardrobeRepository, BatchWardrobeRepository {
   LocalWardrobeRepository({
     required this.storage,
     this.schemaNotices,
@@ -52,6 +53,21 @@ class LocalWardrobeRepository implements WardrobeRepository {
     return runLocalWrite(storage, storageKey, () async {
       final data = await _load();
       data.items[item.id] = item;
+      await _persist(data);
+    });
+  }
+
+  @override
+  Future<void> saveMany(Iterable<WardrobeItem> items) {
+    final batch = items.toList(growable: false);
+    if (batch.isEmpty) {
+      return Future<void>.value();
+    }
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      for (final item in batch) {
+        data.items[item.id] = item;
+      }
       await _persist(data);
     });
   }

@@ -82,6 +82,21 @@ class LocalOutfitRepository implements OutfitRepository, BatchOutfitRepository {
   }
 
   @override
+  Future<void> saveMany(Iterable<Outfit> outfits) {
+    final batch = outfits.toList(growable: false);
+    if (batch.isEmpty) {
+      return Future<void>.value();
+    }
+    return runLocalWrite(storage, storageKey, () async {
+      final data = await _load();
+      for (final outfit in batch) {
+        data.outfits[outfit.id] = outfit;
+      }
+      await _persist(data);
+    });
+  }
+
+  @override
   Future<void> markManyShown(Iterable<String> ids, DateTime shownAt) {
     final uniqueIds = ids.toSet();
     return runLocalWrite(storage, storageKey, () async {

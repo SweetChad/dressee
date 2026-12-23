@@ -43,12 +43,8 @@ class SyncService {
       final mergedFavorites = _mergeOutfits(localFavorites, remote.favorites);
       final mergedHistory = _mergeHistory(localHistory, remote.history);
 
-      for (final item in mergedItems.value) {
-        await wardrobe.save(item);
-      }
-      for (final outfit in mergedOutfits.value) {
-        await outfits.save(outfit);
-      }
+      await _saveItems(mergedItems.value);
+      await _saveOutfits(mergedOutfits.value);
       for (final favorite in mergedFavorites.value) {
         await library.addFavorite(favorite);
       }
@@ -87,6 +83,34 @@ class SyncService {
     }
   }
 
+  Future<void> _saveItems(List<WardrobeItem> items) async {
+    if (items.isEmpty) {
+      return;
+    }
+    final repository = wardrobe;
+    if (repository is BatchWardrobeRepository) {
+      await (repository as BatchWardrobeRepository).saveMany(items);
+      return;
+    }
+    for (final item in items) {
+      await repository.save(item);
+    }
+  }
+
+  Future<void> _saveOutfits(List<Outfit> outfits) async {
+    if (outfits.isEmpty) {
+      return;
+    }
+    final repository = this.outfits;
+    if (repository is BatchOutfitRepository) {
+      await (repository as BatchOutfitRepository).saveMany(outfits);
+      return;
+    }
+    for (final outfit in outfits) {
+      await repository.save(outfit);
+    }
+  }
+
   _Merge<WardrobeItem> _mergeItems(
     List<WardrobeItem> local,
     List<WardrobeItem> remote,
@@ -102,9 +126,7 @@ class SyncService {
         byId[item.id] = item;
         continue;
       }
-      final existingJson = existing.toJson().toString();
-      final itemJson = item.toJson().toString();
-      if (existingJson == itemJson) {
+      if (existing == item) {
         continue;
       }
       conflicts++;
@@ -129,9 +151,7 @@ class SyncService {
         byId[outfit.id] = outfit;
         continue;
       }
-      final existingJson = existing.toJson().toString();
-      final outfitJson = outfit.toJson().toString();
-      if (existingJson == outfitJson) {
+      if (existing == outfit) {
         continue;
       }
       conflicts++;
@@ -156,11 +176,7 @@ class SyncService {
         byId[entry.outfit.id] = entry;
         continue;
       }
-      final differs =
-          existing.shownAt != entry.shownAt ||
-          existing.outfit.toJson().toString() !=
-              entry.outfit.toJson().toString();
-      if (differs) {
+      if (existing != entry) {
         conflicts++;
       }
       byId[entry.outfit.id] = _pickHistoryEntry(existing, entry);
@@ -188,16 +204,13 @@ class SyncService {
     if (byDate != 0) {
       return byDate > 0 ? remote : local;
     }
-    final localJson = local.toJson().toString();
-    final remoteJson = remote.toJson().toString();
-    final comparison = remoteJson.compareTo(localJson);
-    if (comparison != 0) {
-      return comparison > 0 ? remote : local;
-    }
     if (local.favorite != remote.favorite) {
       return remote.favorite ? remote : local;
     }
-    return local;
+    final localJson = local.toJson().toString();
+    final remoteJson = remote.toJson().toString();
+    final comparison = remoteJson.compareTo(localJson);
+    return comparison > 0 ? remote : local;
   }
 
   HistoryEntry _pickHistoryEntry(HistoryEntry local, HistoryEntry remote) {

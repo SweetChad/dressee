@@ -3,7 +3,8 @@ import 'package:dressee/domain/models/models.dart';
 import '../repositories/wardrobe_repository.dart';
 
 /// In-memory [WardrobeRepository] backed by a map keyed by item id.
-class InMemoryWardrobeRepository implements WardrobeRepository {
+class InMemoryWardrobeRepository
+    implements WardrobeRepository, BatchWardrobeRepository {
   InMemoryWardrobeRepository({
     Iterable<WardrobeItem> initialItems = const <WardrobeItem>[],
   }) {
@@ -30,6 +31,13 @@ class InMemoryWardrobeRepository implements WardrobeRepository {
   @override
   Future<void> save(WardrobeItem item) async {
     _items[item.id] = item;
+  }
+
+  @override
+  Future<void> saveMany(Iterable<WardrobeItem> items) async {
+    for (final item in items) {
+      _items[item.id] = item;
+    }
   }
 
   @override

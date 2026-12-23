@@ -133,7 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _exportBackup() async {
     try {
-      final contents = await widget.backupService!.exportJson();
+      final contents = await widget.backupService!.exportV2Json();
       final saved = await _backupFiles.exportBackup(contents);
       if (saved) {
         try {

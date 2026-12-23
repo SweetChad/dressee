@@ -56,4 +56,11 @@ class InMemoryOutfitRepository implements OutfitRepository, BatchOutfitRepositor
       _outfits[id] = outfit.copyWith(lastShownAt: shownAt);
     }
   }
+
+  @override
+  Future<void> saveMany(Iterable<Outfit> outfits) async {
+    for (final outfit in outfits) {
+      _outfits[outfit.id] = outfit;
+    }
+  }
 }
