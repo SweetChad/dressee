@@ -5,6 +5,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/domain/wardrobe/wardrobe_query.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -18,6 +19,7 @@ import 'add_item_sheet.dart';
 import '../common/labels.dart';
 import 'batch_add_sheet.dart';
 import 'photo_picker.dart';
+import 'wardrobe_filter_sheet.dart';
 import 'photo_preview.dart';
 
 const ItemNameSuggester _nameSuggester = ItemNameSuggester();
@@ -73,10 +75,12 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   late final PhotoStorage _photoStorage =
       widget.photoStorage ?? const PassthroughPhotoStorage();
 
+  final TextEditingController _searchController = TextEditingController();
   List<WardrobeItem>? _items;
   Object? _error;
   bool _loading = true;
   bool _recognizingOutfit = false;
+  WardrobeQuery _query = const WardrobeQuery();
 
   @override
   void initState() {
@@ -88,7 +92,37 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   @override
   void dispose() {
     widget.dataChanges?.removeListener(_onDataChanged);
+    _searchController.dispose();
     super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = _query.copyWith(search: ''));
+  }
+
+  void _resetSearchAndFilters() {
+    _searchController.clear();
+    setState(() => _query = WardrobeQuery(sort: _query.sort));
+  }
+
+  Future<void> _openFilters() async {
+    final items = _items ?? const <WardrobeItem>[];
+    if (items.isEmpty) {
+      return;
+    }
+    final updated = await showModalBottomSheet<WardrobeQuery>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (_) => WardrobeFilterSheet(query: _query, items: items),
+    );
+    if (updated == null || !mounted) {
+      return;
+    }
+    setState(() => _query = updated);
   }
 
   void _onDataChanged() {
@@ -426,43 +460,63 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     return GlassBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-      appBar: AppBar(
+        appBar: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-        title: const Text('Гардероб'),
-        actions: <Widget>[
-          IconButton(
-            key: const Key('wardrobe-batch-button'),
-            onPressed: _openBatchAdd,
-            tooltip: 'Быстрое добавление',
-            icon: const Icon(Icons.playlist_add),
-          ),
-          if (_recognizingOutfit)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: Center(
-                child: SizedBox(
-                  width: AppSpacing.lg,
-                  height: AppSpacing.lg,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+          title: const Text('Гардероб'),
+          actions: <Widget>[
+            PopupMenuButton<WardrobeSort>(
+              key: const Key('wardrobe-sort-button'),
+              tooltip: 'Сортировка',
+              initialValue: _query.sort,
+              onSelected: (sort) =>
+                  setState(() => _query = _query.copyWith(sort: sort)),
+              icon: const Icon(Icons.sort),
+              itemBuilder: (_) => const <PopupMenuEntry<WardrobeSort>>[
+                PopupMenuItem<WardrobeSort>(
+                  key: Key('wardrobe-sort-newest'),
+                  value: WardrobeSort.newest,
+                  child: Text('Сначала новые'),
                 ),
-              ),
-            )
-          else
-            IconButton(
-              key: const Key('wardrobe-add-outfit-photo'),
-              onPressed: _addOutfitFromPhoto,
-              tooltip: 'Добавить образ по фото',
-              icon: const Icon(Icons.photo_camera_outlined),
+                PopupMenuItem<WardrobeSort>(
+                  key: Key('wardrobe-sort-name'),
+                  value: WardrobeSort.name,
+                  child: Text('По названию'),
+                ),
+              ],
             ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        key: const Key('wardrobe-add-button'),
-        onPressed: _openAddItem,
-        tooltip: 'Добавить вещь',
-        child: const Icon(Icons.add),
-      ),
-      body: _buildBody(),
+            IconButton(
+              key: const Key('wardrobe-batch-button'),
+              onPressed: _openBatchAdd,
+              tooltip: 'Быстрое добавление',
+              icon: const Icon(Icons.playlist_add),
+            ),
+            if (_recognizingOutfit)
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                child: Center(
+                  child: SizedBox(
+                    width: AppSpacing.lg,
+                    height: AppSpacing.lg,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              )
+            else
+              IconButton(
+                key: const Key('wardrobe-add-outfit-photo'),
+                onPressed: _addOutfitFromPhoto,
+                tooltip: 'Добавить образ по фото',
+                icon: const Icon(Icons.photo_camera_outlined),
+              ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton(
+          key: const Key('wardrobe-add-button'),
+          onPressed: _openAddItem,
+          tooltip: 'Добавить вещь',
+          child: const Icon(Icons.add),
+        ),
+        body: _buildBody(),
       ),
     );
   }
@@ -476,33 +530,93 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     if (_error != null) {
       return _ErrorState(onRetry: _load);
     }
-    final items = _items ?? const <WardrobeItem>[];
-    if (items.isEmpty) {
+    final theme = Theme.of(context);
+    final allItems = _items ?? const <WardrobeItem>[];
+    if (allItems.isEmpty) {
       return const _EmptyState();
     }
-    return GridView.builder(
-      key: const Key('wardrobe-list'),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.lg,
-        AppSpacing.xxl * 2,
-      ),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 420,
-        crossAxisSpacing: AppSpacing.md,
-        mainAxisSpacing: AppSpacing.md,
-        mainAxisExtent: 250,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _WardrobeItemCard(
-          item: item,
-          onEdit: () => _openEditItem(item),
-          onDelete: () => _confirmDelete(item),
-        );
-      },
+    final items = _query.apply(allItems);
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(AppSpacing.md) / AppSpacing.md;
+    final cardExtent = (250 * textScale).clamp(250.0, 420.0).toDouble();
+    return Column(
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.md,
+            AppSpacing.lg,
+            0,
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: TextField(
+                  key: const Key('wardrobe-search-field'),
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (value) =>
+                      setState(() => _query = _query.copyWith(search: value)),
+                  decoration: InputDecoration(
+                    hintText: 'Поиск по названию',
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textMuted,
+                    ),
+                    suffixIcon: _query.search.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const Key('wardrobe-search-clear'),
+                            onPressed: _clearSearch,
+                            tooltip: 'Очистить поиск',
+                            icon: const Icon(Icons.clear),
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              IconButton(
+                key: const Key('wardrobe-filter-button'),
+                onPressed: _openFilters,
+                tooltip: _query.hasActiveFilters
+                    ? 'Фильтры: выбраны'
+                    : 'Фильтры',
+                icon: Badge(
+                  isLabelVisible: _query.hasActiveFilters,
+                  child: const Icon(Icons.tune),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: items.isEmpty
+              ? _NoResultsState(onReset: _resetSearchAndFilters)
+              : GridView.builder(
+                  key: const Key('wardrobe-list'),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxl * 2,
+                  ),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 420,
+                    crossAxisSpacing: AppSpacing.md,
+                    mainAxisSpacing: AppSpacing.md,
+                    mainAxisExtent: cardExtent,
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return _WardrobeItemCard(
+                      item: item,
+                      onEdit: () => _openEditItem(item),
+                      onDelete: () => _confirmDelete(item),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -586,8 +700,7 @@ class _WardrobeItemCard extends StatelessWidget {
                     spacing: AppSpacing.sm,
                     runSpacing: AppSpacing.sm,
                     children: <Widget>[
-                      for (final color in visibleColors)
-                        _ColorChip(hex: color),
+                      for (final color in visibleColors) _ColorChip(hex: color),
                       if (hiddenColors > 0) _TagChip(label: '+$hiddenColors'),
                     ],
                   ),
@@ -706,6 +819,49 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.textMuted,
               ),
               textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NoResultsState extends StatelessWidget {
+  const _NoResultsState({required this.onReset});
+
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      key: const Key('wardrobe-no-results'),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(
+              Icons.search_off,
+              size: AppSpacing.xxl * 2,
+              color: AppColors.textMuted,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text('Ничего не найдено', style: theme.textTheme.titleMedium),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Измените запрос или сбросьте фильтры.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textMuted,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            OutlinedButton(
+              key: const Key('wardrobe-reset-filters'),
+              onPressed: onReset,
+              child: const Text('Сбросить'),
             ),
           ],
         ),
