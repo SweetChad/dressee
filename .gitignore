@@ -61,3 +61,8 @@ app.*.map.json
 # Release artifacts
 /*.apk
 /*.aab
+
+# Additional ignore rules for public publication
+build/
+*.apk
+*.aab
