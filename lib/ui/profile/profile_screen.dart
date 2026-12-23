@@ -4,13 +4,17 @@ import 'package:dressee/data/local/local_data_changes.dart';
 import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/preferences/backup_reminder_repository.dart';
 import 'package:dressee/data/repositories/outfit_repository.dart';
+import 'package:dressee/data/repositories/wardrobe_repository.dart';
 import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/ui/common/labels.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
 import 'package:dressee/ui/wardrobe/photo_preview.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'outfit_details_sheet.dart';
 
 /// Profile screen showing the user's saved outfits, favorites and history.
 class ProfileScreen extends StatefulWidget {
@@ -18,6 +22,7 @@ class ProfileScreen extends StatefulWidget {
     super.key,
     required this.library,
     this.outfits,
+    this.wardrobe,
     this.backupService,
     this.backupFiles,
     this.backupReminders,
@@ -27,6 +32,7 @@ class ProfileScreen extends StatefulWidget {
 
   final LibraryRepository library;
   final OutfitRepository? outfits;
+  final WardrobeRepository? wardrobe;
   final BackupService? backupService;
   final BackupFileService? backupFiles;
   final BackupReminderRepository? backupReminders;
@@ -43,6 +49,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<Outfit>? _favorites;
   List<HistoryEntry>? _history;
   List<Outfit>? _outfits;
+  Map<String, String> _itemNames = const <String, String>{};
   Object? _error;
   bool _loading = true;
 
@@ -77,6 +84,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final outfits = widget.outfits == null
           ? const <Outfit>[]
           : await widget.outfits!.getAll();
+      var itemNames = const <String, String>{};
+      final wardrobe = widget.wardrobe;
+      if (wardrobe != null) {
+        try {
+          final items = await wardrobe.getAll();
+          itemNames = <String, String>{
+            for (final item in items) item.id: item.name,
+          };
+        } on Object catch (_) {
+          itemNames = const <String, String>{};
+        }
+      }
       if (!mounted) {
         return;
       }
@@ -84,6 +103,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _favorites = favorites;
         _history = history;
         _outfits = outfits;
+        _itemNames = itemNames;
         _loading = false;
       });
     } on Object catch (error) {
@@ -95,6 +115,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _openOutfitDetails(Outfit outfit, {DateTime? shownAt}) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (_) => OutfitDetailsSheet(
+        outfit: outfit,
+        itemNames: _itemNames,
+        shownAt: shownAt,
+      ),
+    );
   }
 
   Future<void> _removeFavorite(String outfitId) async {
@@ -319,7 +354,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       padding: const EdgeInsets.all(AppSpacing.lg),
       itemCount: outfits.length,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) => _OutfitCard(outfit: outfits[index]),
+      itemBuilder: (context, index) {
+        final outfit = outfits[index];
+        return _OutfitCard(
+          outfit: outfit,
+          itemCount: outfit.itemIds.length,
+          onTap: () => _openOutfitDetails(outfit),
+        );
+      },
     );
   }
 
@@ -342,6 +384,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final outfit = favorites[index];
         return _FavoriteCard(
           outfit: outfit,
+          itemCount: outfit.itemIds.length,
+          onTap: () => _openOutfitDetails(outfit),
           onRemove: () => _removeFavorite(outfit.id),
         );
       },
@@ -359,15 +403,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
             AppSpacing.lg,
             0,
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: <Widget>[
-              TextButton(
-                key: const Key('history-clear'),
-                onPressed: _clearHistory,
-                child: const Text('Очистить историю'),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              key: const Key('history-clear'),
+              onPressed: _clearHistory,
+              child: const Text(
+                'Очистить историю',
+                textAlign: TextAlign.center,
               ),
-            ],
+            ),
           ),
         ),
         Expanded(
@@ -384,8 +429,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   itemCount: history.length,
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) =>
-                      _HistoryCard(entry: history[index]),
+                  itemBuilder: (context, index) {
+                    final entry = history[index];
+                    return _HistoryCard(
+                      entry: entry,
+                      itemCount: entry.outfit.itemIds.length,
+                      onTap: () => _openOutfitDetails(
+                        entry.outfit,
+                        shownAt: entry.shownAt,
+                      ),
+                    );
+                  },
                 ),
         ),
       ],
@@ -394,132 +448,216 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _FavoriteCard extends StatelessWidget {
-  const _FavoriteCard({required this.outfit, required this.onRemove});
+  const _FavoriteCard({
+    required this.outfit,
+    required this.itemCount,
+    required this.onTap,
+    required this.onRemove,
+  });
 
   final Outfit outfit;
+  final int itemCount;
+  final VoidCallback onTap;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassCard(
-      key: Key('favorite-item-${outfit.id}'),
-      useBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(outfit.name, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    _formatDate(outfit.createdAt),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
+    return _TappableOutfitCard(
+      cardKey: Key('favorite-item-${outfit.id}'),
+      onTap: onTap,
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(outfit.name, style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _formatDate(outfit.createdAt),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textMuted,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _outfitSummary(outfit, itemCount),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
             ),
-            IconButton(
-              key: Key('favorite-remove-${outfit.id}'),
-              onPressed: onRemove,
-              tooltip: 'Убрать из избранного',
-              icon: const Icon(Icons.delete_outline),
-              color: AppColors.danger,
-            ),
-          ],
-        ),
+          ),
+          const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          IconButton(
+            key: Key('favorite-remove-${outfit.id}'),
+            onPressed: onRemove,
+            tooltip: 'Убрать из избранного',
+            icon: const Icon(Icons.delete_outline),
+            color: AppColors.danger,
+          ),
+        ],
       ),
     );
   }
 }
 
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.entry});
+  const _HistoryCard({
+    required this.entry,
+    required this.itemCount,
+    required this.onTap,
+  });
 
   final HistoryEntry entry;
+  final int itemCount;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassCard(
-      key: Key('history-item-${entry.outfit.id}'),
-      useBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(entry.outfit.name, style: theme.textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              _formatDateTime(entry.shownAt),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: AppColors.textMuted,
-              ),
+    return _TappableOutfitCard(
+      cardKey: Key('history-item-${entry.outfit.id}'),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(entry.outfit.name, style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _formatDateTime(entry.shownAt),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _outfitSummary(entry.outfit, itemCount),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.xs),
+            child: Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _OutfitCard extends StatelessWidget {
-  const _OutfitCard({required this.outfit});
+  const _OutfitCard({
+    required this.outfit,
+    required this.itemCount,
+    required this.onTap,
+  });
 
   final Outfit outfit;
+  final int itemCount;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return GlassCard(
-      key: Key('outfit-item-${outfit.id}'),
-      useBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (outfit.photoPath != null) ...<Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                child: SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: PhotoPreview(
-                    key: Key('outfit-photo-${outfit.id}'),
-                    path: outfit.photoPath!,
-                    semanticLabel: 'Фото образа: ${outfit.name}',
-                  ),
+    return _TappableOutfitCard(
+      cardKey: Key('outfit-item-${outfit.id}'),
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (outfit.photoPath != null) ...<Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
+              child: SizedBox(
+                width: 72,
+                height: 72,
+                child: PhotoPreview(
+                  key: Key('outfit-photo-${outfit.id}'),
+                  path: outfit.photoPath!,
+                  semanticLabel: 'Фото образа: ${outfit.name}',
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(outfit.name, style: theme.textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    _formatDate(outfit.createdAt),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                ],
-              ),
             ),
+            const SizedBox(width: AppSpacing.md),
           ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(outfit.name, style: theme.textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _formatDate(outfit.createdAt),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  _outfitSummary(outfit, itemCount),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.xs),
+            child: Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TappableOutfitCard extends StatelessWidget {
+  const _TappableOutfitCard({
+    required this.cardKey,
+    required this.onTap,
+    required this.child,
+  });
+
+  final Key cardKey;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassCard(
+      key: cardKey,
+      useBlur: false,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: child,
+          ),
         ),
       ),
     );
   }
+}
+
+String _outfitSummary(Outfit outfit, int itemCount) {
+  return '${seasonLabel(outfit.context.season)} · '
+      '${dayPartLabel(outfit.context.dayPart)} · '
+      'Вещей: $itemCount';
 }
 
 class _EmptyState extends StatelessWidget {

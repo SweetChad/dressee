@@ -3,7 +3,6 @@ import 'package:dressee/data/local/local_data_changes.dart';
 import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
-import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/domain/wardrobe/wardrobe_query.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
@@ -16,11 +15,11 @@ import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
-import '../common/labels.dart';
 import 'batch_add_sheet.dart';
 import 'photo_picker.dart';
-import 'wardrobe_filter_sheet.dart';
 import 'photo_preview.dart';
+import 'wardrobe_filter_sheet.dart';
+import 'wardrobe_item_details_sheet.dart';
 
 const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
@@ -175,6 +174,26 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       return;
     }
     await _saveItem(item);
+  }
+
+  Future<void> _openItemDetails(WardrobeItem item) async {
+    final action = await showModalBottomSheet<WardrobeItemAction>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      builder: (_) => WardrobeItemDetailsSheet(item: item),
+    );
+    if (!mounted || action == null) {
+      return;
+    }
+    switch (action) {
+      case WardrobeItemAction.edit:
+        await _openEditItem(item);
+      case WardrobeItemAction.delete:
+        await _confirmDelete(item);
+    }
   }
 
   Future<void> _openEditItem(WardrobeItem item) async {
@@ -536,9 +555,6 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       return const _EmptyState();
     }
     final items = _query.apply(allItems);
-    final textScale =
-        MediaQuery.textScalerOf(context).scale(AppSpacing.md) / AppSpacing.md;
-    final cardExtent = (250 * textScale).clamp(250.0, 420.0).toDouble();
     return Column(
       children: <Widget>[
         Padding(
@@ -591,27 +607,52 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         Expanded(
           child: items.isEmpty
               ? _NoResultsState(onReset: _resetSearchAndFilters)
-              : GridView.builder(
-                  key: const Key('wardrobe-list'),
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                    AppSpacing.xxl * 2,
-                  ),
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 420,
-                    crossAxisSpacing: AppSpacing.md,
-                    mainAxisSpacing: AppSpacing.md,
-                    mainAxisExtent: cardExtent,
-                  ),
-                  itemCount: items.length,
-                  itemBuilder: (context, index) {
-                    final item = items[index];
-                    return _WardrobeItemCard(
-                      item: item,
-                      onEdit: () => _openEditItem(item),
-                      onDelete: () => _confirmDelete(item),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    const maxGridWidth = 1100.0;
+                    final gridWidth = constraints.maxWidth < maxGridWidth
+                        ? constraints.maxWidth
+                        : maxGridWidth;
+                    final crossAxisCount = constraints.maxWidth >= 600 ? 3 : 2;
+                    final cellWidth =
+                        (gridWidth -
+                            AppSpacing.lg * 2 -
+                            AppSpacing.md * (crossAxisCount - 1)) /
+                        crossAxisCount;
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(AppSpacing.md) /
+                        AppSpacing.md;
+                    final nameArea = (64 * textScale).clamp(64.0, 116.0);
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: maxGridWidth,
+                        ),
+                        child: GridView.builder(
+                          key: const Key('wardrobe-list'),
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                            AppSpacing.lg,
+                            AppSpacing.xxl * 2,
+                          ),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: crossAxisCount,
+                                crossAxisSpacing: AppSpacing.md,
+                                mainAxisSpacing: AppSpacing.md,
+                                mainAxisExtent: cellWidth + nameArea,
+                              ),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            return _WardrobeItemCard(
+                              item: item,
+                              onTap: () => _openItemDetails(item),
+                            );
+                          },
+                        ),
+                      ),
                     );
                   },
                 ),
@@ -622,171 +663,64 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
 }
 
 class _WardrobeItemCard extends StatelessWidget {
-  const _WardrobeItemCard({
-    required this.item,
-    required this.onEdit,
-    required this.onDelete,
-  });
+  const _WardrobeItemCard({required this.item, required this.onTap});
 
   final WardrobeItem item;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tags = <String>[
-      patternLabel(item.pattern),
-      formalityLabel(item.formality),
-      for (final season in item.seasons) seasonLabel(season),
-      for (final tag in item.tags) tag,
-    ];
-    const maxVisibleTags = 4;
-    final hiddenTags = tags.length - maxVisibleTags;
-    final visibleColors = item.colors.take(3).toList(growable: false);
-    final hiddenColors = item.colors.length - visibleColors.length;
-    return GlassCard(
-      key: Key('wardrobe-item-${item.id}'),
-      useBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            if (item.photoPath != null) ...<Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-                child: SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: PhotoPreview(
-                    key: Key('wardrobe-photo-${item.id}'),
-                    path: item.photoPath!,
-                    semanticLabel: 'Фото: ${item.name}',
-                  ),
+    final photoPath = item.photoPath;
+    return Semantics(
+      container: true,
+      button: true,
+      label: 'Открыть вещь: ${item.name}',
+      child: GlassCard(
+        key: Key('wardrobe-item-${item.id}'),
+        useBlur: false,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: photoPath == null
+                      ? Container(
+                          key: Key('wardrobe-placeholder-${item.id}'),
+                          color: AppColors.canvas,
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.checkroom_outlined,
+                            size: AppSpacing.xxl,
+                            color: AppColors.textMuted,
+                          ),
+                        )
+                      : PhotoPreview(
+                          key: Key('wardrobe-photo-${item.id}'),
+                          path: photoPath,
+                          semanticLabel: 'Фото: ${item.name}',
+                        ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.sm,
+                  ),
+                  child: Text(
                     item.name,
-                    style: theme.textTheme.titleMedium,
+                    style: theme.textTheme.titleSmall,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    itemCategoryLabel(item.category),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.xs,
-                    runSpacing: AppSpacing.xs,
-                    children: <Widget>[
-                      for (final tag in tags.take(maxVisibleTags))
-                        _TagChip(label: tag),
-                      if (hiddenTags > 0) _TagChip(label: '+$hiddenTags'),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: <Widget>[
-                      for (final color in visibleColors) _ColorChip(hex: color),
-                      if (hiddenColors > 0) _TagChip(label: '+$hiddenColors'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            Column(
-              children: <Widget>[
-                IconButton(
-                  key: Key('wardrobe-edit-${item.id}'),
-                  onPressed: onEdit,
-                  tooltip: 'Редактировать вещь',
-                  icon: const Icon(Icons.edit_outlined),
-                ),
-                IconButton(
-                  key: Key('wardrobe-delete-${item.id}'),
-                  onPressed: onDelete,
-                  tooltip: 'Удалить вещь',
-                  color: AppColors.danger,
-                  icon: const Icon(Icons.delete_outline),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TagChip extends StatelessWidget {
-  const _TagChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.canvas,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Text(label, style: theme.textTheme.labelSmall),
-    );
-  }
-}
-
-class _ColorChip extends StatelessWidget {
-  const _ColorChip({required this.hex});
-
-  final String hex;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Container(
-            width: AppSpacing.lg,
-            height: AppSpacing.lg,
-            decoration: BoxDecoration(
-              color: _parseHexColor(hex),
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.border),
-            ),
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Text(hex, style: theme.textTheme.labelMedium),
-        ],
+        ),
       ),
     );
   }
@@ -914,9 +848,4 @@ class _ErrorState extends StatelessWidget {
       ),
     );
   }
-}
-
-Color? _parseHexColor(String hex) {
-  final rgb = parseHexRgb(hex);
-  return rgb == null ? null : Color(0xFF000000 | rgb);
 }

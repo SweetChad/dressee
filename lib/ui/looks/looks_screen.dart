@@ -76,7 +76,7 @@ class _LooksScreenState extends State<LooksScreen>
   double _upAccum = 0;
 
   static const _hideAfterPx = 60.0;
-  static const _showAfterPx = 120.0;
+  static const _showAfterPx = 24.0;
 
   @override
   void initState() {
@@ -125,10 +125,7 @@ class _LooksScreenState extends State<LooksScreen>
       _panelExpanded = expanded;
       _contextSelector = _buildContextSelector();
     });
-    _expandAnim.animateTo(
-      expanded ? 1 : 0,
-      curve: Curves.easeOutCubic,
-    );
+    _expandAnim.animateTo(expanded ? 1 : 0, curve: Curves.easeOutCubic);
   }
 
   void _setMenuVisible(bool visible) {
@@ -139,10 +136,20 @@ class _LooksScreenState extends State<LooksScreen>
     _menuAnim.animateTo(visible ? 1 : 0, curve: Curves.easeOutCubic);
   }
 
-  /// Hides the menu while the feed scrolls down and brings it back after
-  /// ~2 items of upward scroll. The context panel scrolls separately and
-  /// never reaches this listener.
+  /// Hides the menu while the feed scrolls down and brings it back as soon
+  /// as the user starts scrolling up. The context panel scrolls separately
+  /// and never reaches this listener.
   bool _onListScroll(ScrollNotification notification) {
+    if (notification.depth != 0) {
+      return false;
+    }
+    if (notification is ScrollStartNotification) {
+      _lastListPixels = notification.metrics.pixels;
+      return false;
+    }
+    if (notification is! ScrollUpdateNotification) {
+      return false;
+    }
     final pixels = notification.metrics.pixels;
     final last = _lastListPixels;
     _lastListPixels = pixels;
@@ -736,54 +743,54 @@ class _LookCard extends StatelessWidget {
                 onFavorite != null ||
                 onHistory != null ||
                 onShare != null) ...<Widget>[
-                const SizedBox(height: AppSpacing.md),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  children: <Widget>[
-                    if (onLike != null)
-                      TextButton.icon(
-                        key: Key('looks-like-$index'),
-                        onPressed: onLike,
-                        icon: Icon(
+              const SizedBox(height: AppSpacing.md),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: <Widget>[
+                  if (onLike != null)
+                    TextButton.icon(
+                      key: Key('looks-like-$index'),
+                      onPressed: onLike,
+                      icon: Icon(
                         isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('Нравится'),
+                        size: 18,
                       ),
-                    if (onDislike != null)
-                      TextButton.icon(
-                        key: Key('looks-dislike-$index'),
-                        onPressed: onDislike,
-                        icon: Icon(
-                          isDisliked
-                              ? Icons.thumb_down
-                              : Icons.thumb_down_outlined,
-                          size: 18,
-                        ),
-                        label: const Text('Не нравится'),
+                      label: const Text('Нравится'),
+                    ),
+                  if (onDislike != null)
+                    TextButton.icon(
+                      key: Key('looks-dislike-$index'),
+                      onPressed: onDislike,
+                      icon: Icon(
+                        isDisliked
+                            ? Icons.thumb_down
+                            : Icons.thumb_down_outlined,
+                        size: 18,
                       ),
-                    if (onFavorite != null)
-                      TextButton(
-                        key: Key('looks-favorite-$index'),
-                        onPressed: onFavorite,
-                        child: const Text('В избранное'),
-                      ),
-                    if (onHistory != null)
-                      TextButton(
-                        key: Key('looks-history-$index'),
-                        onPressed: onHistory,
-                        child: const Text('В историю'),
-                      ),
-                    if (onShare != null)
-                      TextButton(
-                        key: Key('looks-share-$index'),
-                        onPressed: onShare,
-                        child: const Text('Поделиться'),
-                      ),
-                  ],
-                ),
-              ],
+                      label: const Text('Не нравится'),
+                    ),
+                  if (onFavorite != null)
+                    TextButton(
+                      key: Key('looks-favorite-$index'),
+                      onPressed: onFavorite,
+                      child: const Text('В избранное'),
+                    ),
+                  if (onHistory != null)
+                    TextButton(
+                      key: Key('looks-history-$index'),
+                      onPressed: onHistory,
+                      child: const Text('В историю'),
+                    ),
+                  if (onShare != null)
+                    TextButton(
+                      key: Key('looks-share-$index'),
+                      onPressed: onShare,
+                      child: const Text('Поделиться'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

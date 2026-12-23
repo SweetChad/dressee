@@ -161,20 +161,23 @@ void main() {
 
     final oldCard = find.byKey(const Key('wardrobe-item-item-old'));
     final newCard = find.byKey(const Key('wardrobe-item-item-new'));
-    expect(
-      tester.getTopLeft(newCard).dy,
-      lessThan(tester.getTopLeft(oldCard).dy),
-    );
+    bool comesBefore(Finder first, Finder second) {
+      final firstPos = tester.getTopLeft(first);
+      final secondPos = tester.getTopLeft(second);
+      if (firstPos.dy != secondPos.dy) {
+        return firstPos.dy < secondPos.dy;
+      }
+      return firstPos.dx < secondPos.dx;
+    }
+
+    expect(comesBefore(newCard, oldCard), isTrue);
 
     await tester.tap(find.byKey(const Key('wardrobe-sort-button')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-sort-name')));
     await tester.pumpAndSettle();
 
-    expect(
-      tester.getTopLeft(oldCard).dy,
-      lessThan(tester.getTopLeft(newCard).dy),
-    );
+    expect(comesBefore(oldCard, newCard), isTrue);
   });
 
   testWidgets('filter by color uses the colors present in the wardrobe', (

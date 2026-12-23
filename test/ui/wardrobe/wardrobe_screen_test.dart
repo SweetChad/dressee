@@ -25,7 +25,10 @@ WardrobeItem buildItem({
   );
 }
 
-Widget wrap(WardrobeRepository repository, {Future<String?> Function()? photoPicker}) {
+Widget wrap(
+  WardrobeRepository repository, {
+  Future<String?> Function()? photoPicker,
+}) {
   return MaterialApp(
     theme: AppTheme.light(),
     home: WardrobeScreen(repository: repository, photoPicker: photoPicker),
@@ -78,8 +81,9 @@ class FlakyWardrobeRepository implements WardrobeRepository {
 }
 
 void main() {
-  testWidgets('shows a loading indicator while items are being loaded',
-      (tester) async {
+  testWidgets('shows a loading indicator while items are being loaded', (
+    tester,
+  ) async {
     final completer = Completer<List<WardrobeItem>>();
     final repository = PendingWardrobeRepository(completer.future);
 
@@ -121,16 +125,22 @@ void main() {
     expect(find.byKey(const Key('wardrobe-item-item-2')), findsOneWidget);
     expect(find.text('Белая рубашка'), findsOneWidget);
     expect(find.text('Синие джинсы'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     expect(find.text('Верх'), findsOneWidget);
-    expect(find.text('Низ'), findsOneWidget);
     expect(find.text('#FFFFFF'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('wardrobe-details-close')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-2')));
+    await tester.pumpAndSettle();
+    expect(find.text('Низ'), findsOneWidget);
     expect(find.text('#2B4C7E'), findsOneWidget);
   });
 
   testWidgets('shows an error with retry when loading fails', (tester) async {
-    final repository = FlakyWardrobeRepository(<WardrobeItem>[
-      buildItem(),
-    ]);
+    final repository = FlakyWardrobeRepository(<WardrobeItem>[buildItem()]);
 
     await tester.pumpWidget(wrap(repository));
     await tester.pumpAndSettle();
@@ -144,8 +154,9 @@ void main() {
     expect(find.byKey(const Key('wardrobe-list')), findsOneWidget);
   });
 
-  testWidgets('tapping the add button opens the add item sheet',
-      (tester) async {
+  testWidgets('tapping the add button opens the add item sheet', (
+    tester,
+  ) async {
     await tester.pumpWidget(wrap(InMemoryWardrobeRepository()));
     await tester.pumpAndSettle();
 
@@ -159,8 +170,9 @@ void main() {
     expect(find.byKey(const Key('add-item-cancel')), findsOneWidget);
   });
 
-  testWidgets('adding a valid item saves it and shows it in the list',
-      (tester) async {
+  testWidgets('adding a valid item saves it and shows it in the list', (
+    tester,
+  ) async {
     final repository = InMemoryWardrobeRepository();
 
     await tester.pumpWidget(
@@ -173,10 +185,7 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const Key('add-item-name')),
-      'Джинсы',
-    );
+    await tester.enterText(find.byKey(const Key('add-item-name')), 'Джинсы');
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
@@ -192,8 +201,9 @@ void main() {
     expect(find.text('Джинсы'), findsOneWidget);
   });
 
-  testWidgets('a blank name does not save and keeps the sheet open',
-      (tester) async {
+  testWidgets('a blank name does not save and keeps the sheet open', (
+    tester,
+  ) async {
     final repository = InMemoryWardrobeRepository();
 
     await tester.pumpWidget(wrap(repository));
@@ -211,8 +221,9 @@ void main() {
     expect(find.text('Укажите название'), findsOneWidget);
   });
 
-  testWidgets('an invalid color shows a friendly error and does not save',
-      (tester) async {
+  testWidgets('an invalid color shows a friendly error and does not save', (
+    tester,
+  ) async {
     final repository = InMemoryWardrobeRepository();
 
     await tester.pumpWidget(wrap(repository));
@@ -239,6 +250,8 @@ void main() {
     await tester.pumpWidget(wrap(repository));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-delete-item-1')));
     await tester.pumpAndSettle();
 

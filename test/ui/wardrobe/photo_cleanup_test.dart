@@ -33,13 +33,12 @@ WardrobeItem _item(String id, String photoPath) => WardrobeItem(
 Widget _wrap(WardrobeRepository repository, PhotoStorage photoStorage) =>
     MaterialApp(
       theme: AppTheme.light(),
-      home: WardrobeScreen(
-        repository: repository,
-        photoStorage: photoStorage,
-      ),
+      home: WardrobeScreen(repository: repository, photoStorage: photoStorage),
     );
 
 Future<void> _deleteItem(WidgetTester tester, String id) async {
+  await tester.tap(find.byKey(Key('wardrobe-item-$id')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(Key('wardrobe-delete-$id')));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('wardrobe-delete-confirm')));
@@ -52,10 +51,7 @@ void main() {
   ) async {
     const shared = '/durable/shared.jpg';
     final repository = InMemoryWardrobeRepository(
-      initialItems: <WardrobeItem>[
-        _item('one', shared),
-        _item('two', shared),
-      ],
+      initialItems: <WardrobeItem>[_item('one', shared), _item('two', shared)],
     );
     final storage = _RecordingPhotoStorage();
     await tester.pumpWidget(_wrap(repository, storage));

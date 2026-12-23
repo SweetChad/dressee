@@ -206,6 +206,7 @@ class _RootShellState extends State<_RootShell> {
       ProfileScreen(
         library: widget.library,
         outfits: widget.outfits,
+        wardrobe: widget.wardrobe,
         backupService: widget.backupService,
         backupFiles: widget.backupFiles,
         backupReminders: _backupReminders,

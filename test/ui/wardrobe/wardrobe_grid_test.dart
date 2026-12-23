@@ -26,8 +26,9 @@ Widget wrap(WardrobeRepository repository) {
 }
 
 void main() {
-  testWidgets('lays out wardrobe items in a compact grid on wide screens',
-      (tester) async {
+  testWidgets('lays out wardrobe items in a compact grid on wide screens', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -56,16 +57,13 @@ void main() {
     expect(firstSize.width, lessThan(400));
   });
 
-  testWidgets('keeps one column on a narrow phone screen', (tester) async {
+  testWidgets('keeps two columns on a narrow phone screen', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     final repository = InMemoryWardrobeRepository(
-      initialItems: <WardrobeItem>[
-        buildItem(0),
-        buildItem(1),
-      ],
+      initialItems: <WardrobeItem>[buildItem(0), buildItem(1)],
     );
 
     await tester.pumpWidget(wrap(repository));
@@ -74,7 +72,11 @@ void main() {
     final first = find.byKey(const Key('wardrobe-item-item-0'));
     final second = find.byKey(const Key('wardrobe-item-item-1'));
 
-    expect(tester.getTopLeft(second).dy, greaterThan(tester.getTopLeft(first).dy));
-    expect(tester.getSize(first).width, greaterThan(300));
+    expect(tester.getTopLeft(second).dy, tester.getTopLeft(first).dy);
+    expect(
+      tester.getTopLeft(second).dx,
+      greaterThan(tester.getTopLeft(first).dx),
+    );
+    expect(tester.getSize(first).width, lessThan(190));
   });
 }

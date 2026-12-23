@@ -131,8 +131,9 @@ void main() {
     expect(saved.single.photoPath, '/photos/camera.jpg');
   });
 
-  testWidgets('saves multiple colors, seasons, formality and tags',
-      (tester) async {
+  testWidgets('saves multiple colors, seasons, formality and tags', (
+    tester,
+  ) async {
     final repository = InMemoryWardrobeRepository();
 
     await tester.pumpWidget(wrap(repository));
@@ -173,8 +174,9 @@ void main() {
     expect(item.tags, <String>['базовый', 'офис']);
   });
 
-  testWidgets('edits an existing item and keeps its id and photo',
-      (tester) async {
+  testWidgets('edits an existing item and keeps its id and photo', (
+    tester,
+  ) async {
     final original = buildItem(name: 'Старая рубашка');
     final repository = InMemoryWardrobeRepository(
       initialItems: <WardrobeItem>[original],
@@ -183,6 +185,8 @@ void main() {
     await tester.pumpWidget(wrap(repository));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-edit-item-1')));
     await tester.pumpAndSettle();
 
@@ -212,6 +216,8 @@ void main() {
     await tester.pumpWidget(wrap(repository));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-delete-item-1')));
     await tester.pumpAndSettle();
     expect(find.text('Удалить вещь?'), findsOneWidget);
@@ -220,6 +226,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(await repository.getAll(), hasLength(1));
 
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-delete-item-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('wardrobe-delete-confirm')));
@@ -245,6 +253,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('wardrobe-photo-item-1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('wardrobe-item-item-1')));
+    await tester.pumpAndSettle();
     expect(find.text('Цветочный'), findsOneWidget);
     expect(find.text('Деловой'), findsOneWidget);
     expect(find.text('Зима'), findsOneWidget);
