@@ -317,14 +317,32 @@ void main() {
       );
     });
 
-    test('corrupt JSON yields empty lists without throwing', () async {
+    test('corrupt JSON yields empty read-only repository without throwing',
+        () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(libraryKey, 'this is not json');
+      const raw = 'this is not json';
+      await storage.write(libraryKey, raw);
       final repository = LocalLibraryRepository(storage: storage);
 
       expect(await repository.getFavorites(), isEmpty);
       expect(await repository.getHistory(), isEmpty);
       expect(await repository.isFavorite('outfit-1'), isFalse);
+      await expectLater(
+        repository.addFavorite(buildOutfit()),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      await expectLater(
+        repository.addToHistory(
+          buildOutfit(),
+          DateTime.utc(2026, 12, 20, 18, 0),
+        ),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      await expectLater(
+        repository.clearHistory(),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(libraryKey), raw);
     });
 
     test('wrong JSON shape yields empty lists without throwing', () async {
@@ -353,16 +371,21 @@ void main() {
       expect(await repository.getHistory(), isEmpty);
     });
 
-    test('a write after corruption overwrites the broken data', () async {
+    test('a write after corruption is rejected and keeps the broken data',
+        () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(libraryKey, 'broken');
+      const raw = 'broken';
+      await storage.write(libraryKey, raw);
       final repository = LocalLibraryRepository(storage: storage);
       final outfit = buildOutfit();
 
-      await repository.addFavorite(outfit);
-
+      await expectLater(
+        repository.addFavorite(outfit),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(libraryKey), raw);
       final restarted = LocalLibraryRepository(storage: storage);
-      expect(await restarted.getFavorites(), <Outfit>[outfit]);
+      expect(await restarted.getFavorites(), isEmpty);
     });
   });
 }

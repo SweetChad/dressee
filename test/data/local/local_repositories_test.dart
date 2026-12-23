@@ -164,13 +164,24 @@ void main() {
       expect(await repository.getAll(), [item]);
     });
 
-    test('corrupt JSON yields an empty list without throwing', () async {
+    test('corrupt JSON yields empty read-only repository without throwing',
+        () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(wardrobeKey, 'this is not json');
+      const raw = 'this is not json';
+      await storage.write(wardrobeKey, raw);
       final repository = LocalWardrobeRepository(storage: storage);
 
       expect(await repository.getAll(), isEmpty);
       expect(await repository.getById('item-1'), isNull);
+      await expectLater(
+        repository.save(buildItem()),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      await expectLater(
+        repository.delete('item-1'),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(wardrobeKey), raw);
     });
 
     test('wrong JSON shape yields an empty list without throwing', () async {
@@ -194,16 +205,21 @@ void main() {
       expect(await repository.getAll(), isEmpty);
     });
 
-    test('a write after corruption overwrites the broken data', () async {
+    test('a write after corruption is rejected and keeps the broken data',
+        () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(wardrobeKey, 'broken');
+      const raw = 'broken';
+      await storage.write(wardrobeKey, raw);
       final repository = LocalWardrobeRepository(storage: storage);
       final item = buildItem();
 
-      await repository.save(item);
-
+      await expectLater(
+        repository.save(item),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(wardrobeKey), raw);
       final restarted = LocalWardrobeRepository(storage: storage);
-      expect(await restarted.getAll(), [item]);
+      expect(await restarted.getAll(), isEmpty);
     });
 
     test('sorts by createdAt ascending then id ascending', () async {
@@ -302,12 +318,23 @@ void main() {
       expect(await restarted.getAll(), isEmpty);
     });
 
-    test('corrupt JSON yields an empty list without throwing', () async {
+    test('corrupt JSON yields empty read-only repository without throwing',
+        () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(outfitsKey, '{not json');
+      const raw = '{not json';
+      await storage.write(outfitsKey, raw);
       final repository = LocalOutfitRepository(storage: storage);
 
       expect(await repository.getAll(), isEmpty);
+      await expectLater(
+        repository.save(buildOutfit()),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      await expectLater(
+        repository.delete('outfit-1'),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(outfitsKey), raw);
     });
 
     test('sorts by createdAt ascending then id ascending', () async {

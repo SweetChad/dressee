@@ -163,15 +163,20 @@ void main() {
       expect(await repository.getAll(), isEmpty);
     });
 
-    test('treats corrupt storage as an empty preference list', () async {
+    test('reads corrupt storage as empty and rejects writes', () async {
       final storage = InMemoryLocalStorage();
-      await storage.write(LocalPreferenceRepository.storageKey, '{broken');
+      const raw = '{broken';
+      await storage.write(LocalPreferenceRepository.storageKey, raw);
       final repository = LocalPreferenceRepository(storage: storage);
 
       expect(await repository.getAll(), isEmpty);
 
-      await repository.save(feedback());
-      expect(await repository.getAll(), hasLength(1));
+      await expectLater(
+        repository.save(feedback()),
+        throwsA(isA<LocalStorageReadOnlyException>()),
+      );
+      expect(await storage.read(LocalPreferenceRepository.storageKey), raw);
+      expect(await repository.getAll(), isEmpty);
     });
   });
 }
