@@ -20,3 +20,13 @@ class InMemoryLocalStorage implements LocalStorage {
     _values.remove(key);
   }
 }
+
+/// In-memory fallback used when persistent local storage cannot be opened.
+///
+/// Keeps the failure [reason] so the app can log it and warn the user that
+/// changes will not survive closing the app.
+class FallbackInMemoryLocalStorage extends InMemoryLocalStorage {
+  FallbackInMemoryLocalStorage(this.reason);
+
+  final String reason;
+}

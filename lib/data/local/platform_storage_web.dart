@@ -8,14 +8,19 @@ import 'local_storage.dart';
 /// Creates a browser [LocalStorage] backed by `window.localStorage`.
 ///
 /// Browsers can deny access to local storage (private mode, disabled storage),
-/// so any failure falls back to an in-memory store instead of crashing.
-Future<LocalStorage> createPlatformLocalStorage() async {
+/// so any failure falls back to an in-memory store that keeps [reason] instead
+/// of crashing.
+Future<LocalStorage> createPlatformLocalStorage({
+  Future<LocalStorage> Function()? createPersistent,
+}) async {
   try {
-    return WebLocalStorage();
-  } on Object catch (_) {
-    return InMemoryLocalStorage();
+    return await (createPersistent ?? _openWebStorage)();
+  } on Object catch (error) {
+    return FallbackInMemoryLocalStorage('$error');
   }
 }
+
+Future<LocalStorage> _openWebStorage() async => WebLocalStorage();
 
 /// A [LocalStorage] that stores every value as a string in browser storage.
 class WebLocalStorage implements LocalStorage {

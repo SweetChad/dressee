@@ -10,16 +10,22 @@ import 'local_storage.dart';
 /// directory.
 ///
 /// Any failure (for example `MissingPluginException` in widget tests or an
-/// unwritable directory) falls back to an in-memory store so the app keeps
-/// running without persistence instead of crashing.
-Future<LocalStorage> createPlatformLocalStorage() async {
+/// unwritable directory) falls back to an in-memory store that keeps [reason],
+/// so the app keeps running and can warn that data is not being saved.
+Future<LocalStorage> createPlatformLocalStorage({
+  Future<LocalStorage> Function()? createPersistent,
+}) async {
   try {
-    final documents = await getApplicationDocumentsDirectory();
-    final directory = Directory(
-      '${documents.path}${Platform.pathSeparator}dressee',
-    );
-    return await FileLocalStorage.open(directory.path);
-  } on Object catch (_) {
-    return InMemoryLocalStorage();
+    return await (createPersistent ?? _openFileStorage)();
+  } on Object catch (error) {
+    return FallbackInMemoryLocalStorage('$error');
   }
+}
+
+Future<LocalStorage> _openFileStorage() async {
+  final documents = await getApplicationDocumentsDirectory();
+  final directory = Directory(
+    '${documents.path}${Platform.pathSeparator}dressee',
+  );
+  return FileLocalStorage.open(directory.path);
 }

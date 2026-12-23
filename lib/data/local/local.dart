@@ -2,6 +2,7 @@ export 'in_memory_local_storage.dart';
 export 'backup_service.dart';
 export 'local_data_changes.dart';
 export 'local_data_migrations.dart';
+export 'local_error_log.dart';
 export 'local_library_repository.dart';
 export 'local_outfit_repository.dart';
 export 'local_record_quarantine.dart';

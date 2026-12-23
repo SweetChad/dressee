@@ -7,6 +7,7 @@ import 'package:dressee/services/backup/backup_reminder_policy.dart';
 import 'package:dressee/services/recognition/local_recognition_service.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/share/platform_share_service.dart';
+import 'package:dressee/ui/common/storage_fallback_banner.dart';
 import 'package:dressee/ui/evaluation/evaluation_screen.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
 import 'package:dressee/ui/profile/backup_reminder_banner.dart';
@@ -22,6 +23,7 @@ Future<void> main() async {
   final photoStorage = await createPlatformPhotoStorage();
   final schemaNotices = SchemaVersionNotifier();
   final dataChanges = LocalDataChanges();
+  final errorLog = LocalErrorLog();
   runApp(
     DresseeApp(
       wardrobe: LocalWardrobeRepository(
@@ -50,6 +52,7 @@ Future<void> main() async {
       storage: storage,
       schemaNotices: schemaNotices,
       dataChanges: dataChanges,
+      errorLog: errorLog,
     ),
   );
 }
@@ -69,13 +72,15 @@ class DresseeApp extends StatelessWidget {
     this.storage,
     this.schemaNotices,
     this.dataChanges,
+    LocalErrorLog? errorLog,
   }) : wardrobe = wardrobe ?? InMemoryWardrobeRepository(),
        outfits = outfits ?? InMemoryOutfitRepository(),
        library = library ?? InMemoryLibraryRepository(),
        photoStorage = photoStorage ?? const PassthroughPhotoStorage(),
        preferences = preferences ?? InMemoryPreferenceRepository(),
        backupService =
-           backupService ?? BackupService(storage: InMemoryLocalStorage());
+           backupService ?? BackupService(storage: InMemoryLocalStorage()),
+       errorLog = errorLog ?? LocalErrorLog();
 
   final WardrobeRepository wardrobe;
   final OutfitRepository outfits;
@@ -88,6 +93,7 @@ class DresseeApp extends StatelessWidget {
   final LocalStorage? storage;
   final SchemaVersionNotifier? schemaNotices;
   final LocalDataChanges? dataChanges;
+  final LocalErrorLog errorLog;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +116,7 @@ class DresseeApp extends StatelessWidget {
         storage: storage,
         schemaNotices: schemaNotices,
         dataChanges: dataChanges,
+        errorLog: errorLog,
       ),
     );
   }
@@ -124,6 +131,7 @@ class _RootShell extends StatefulWidget {
     required this.preferences,
     required this.backupService,
     required this.recognition,
+    required this.errorLog,
     this.backupFiles,
     this.storage,
     this.schemaNotices,
@@ -141,6 +149,7 @@ class _RootShell extends StatefulWidget {
   final LocalStorage? storage;
   final SchemaVersionNotifier? schemaNotices;
   final LocalDataChanges? dataChanges;
+  final LocalErrorLog errorLog;
 
   @override
   State<_RootShell> createState() => _RootShellState();
@@ -166,6 +175,12 @@ class _RootShellState extends State<_RootShell> {
   void initState() {
     super.initState();
     final storage = widget.storage;
+    if (storage is FallbackInMemoryLocalStorage) {
+      widget.errorLog.record(
+        'Локальное хранилище недоступно: данные не сохраняются',
+        details: storage.reason,
+      );
+    }
     if (storage is RecoverableLocalStorage) {
       storage.setRecoveryListener(_onStorageRecovered);
     }
@@ -325,18 +340,29 @@ class _RootShellState extends State<_RootShell> {
 
   @override
   Widget build(BuildContext context) {
+    final storageFallback = widget.storage is FallbackInMemoryLocalStorage;
+    final backupBanner = _showBackupReminder
+        ? BackupReminderBanner(
+            onSnooze: _snoozeBackupReminder,
+            onDismiss: _dismissBackupReminder,
+          )
+        : null;
     return Scaffold(
       body: Column(
         children: <Widget>[
-          if (_showBackupReminder)
-            BackupReminderBanner(
-              onSnooze: _snoozeBackupReminder,
-              onDismiss: _dismissBackupReminder,
-            ),
+          if (storageFallback) const StorageFallbackBanner(),
+          if (backupBanner != null)
+            storageFallback
+                ? MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: backupBanner,
+                  )
+                : backupBanner,
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: _showBackupReminder,
+              removeTop: storageFallback || _showBackupReminder,
               child: IndexedStack(index: _selectedIndex, children: _pages),
             ),
           ),
