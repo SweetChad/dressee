@@ -78,6 +78,12 @@ class _LooksScreenState extends State<LooksScreen>
   static const _hideAfterPx = 60.0;
   static const _showAfterPx = 24.0;
 
+  /// Smallest panel height that still fits the selector's fixed header and
+  /// the Apply button. Persistent banners (for example the storage fallback
+  /// warning) shrink the body, and a purely fractional height would push the
+  /// fixed rows out of bounds.
+  static const _minContextPanelHeight = 112.0;
+
   @override
   void initState() {
     super.initState();
@@ -517,9 +523,16 @@ class _LooksScreenState extends State<LooksScreen>
                             _expandAnim,
                           ]),
                           builder: (context, child) {
-                            final targetHeight =
+                            final fractionHeight =
                                 constraints.maxHeight *
                                 (0.2 + 0.45 * _expandAnim.value);
+                            final targetHeight =
+                                fractionHeight < _minContextPanelHeight
+                                ? (_minContextPanelHeight >
+                                          constraints.maxHeight
+                                      ? constraints.maxHeight
+                                      : _minContextPanelHeight)
+                                : fractionHeight;
                             return SizedBox(
                               key: const Key('looks-context-panel'),
                               width: double.infinity,
