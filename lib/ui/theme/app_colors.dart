@@ -10,9 +10,12 @@ abstract final class AppColors {
 
   static const Color accent = Color(0xFF4A6FA5);
   static const Color border = Color(0xFFE2DED8);
+  static const Color inputBorder = Color(0xFF7C828A);
 
   static const Color success = Color(0xFF3E8E5A);
+  static const Color successText = Color(0xFF2F7D55);
   static const Color warning = Color(0xFFC98A2B);
+  static const Color warningText = Color(0xFF8A5A00);
   static const Color danger = Color(0xFFC0453D);
 
   static const Color glassTint = Color(0xB8FFFFFF);
