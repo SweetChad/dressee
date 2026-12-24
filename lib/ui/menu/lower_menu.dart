@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -322,15 +321,9 @@ class _LowerMenuState extends State<LowerMenu>
                             key: const Key('lower-menu-scrim'),
                             behavior: HitTestBehavior.opaque,
                             onTap: widget.open ? widget.onClose : null,
-                            child: BackdropFilter(
-                              filter: ui.ImageFilter.blur(
-                                sigmaX: 10 * progress,
-                                sigmaY: 10 * progress,
-                              ),
-                              child: ColoredBox(
-                                color: AppColors.textPrimary.withValues(
-                                  alpha: 0.22 * progress,
-                                ),
+                            child: ColoredBox(
+                              color: AppColors.textPrimary.withValues(
+                                alpha: 0.22 * progress,
                               ),
                             ),
                           ),
