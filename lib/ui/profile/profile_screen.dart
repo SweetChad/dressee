@@ -168,8 +168,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _exportBackup() async {
     try {
-      final contents = await widget.backupService!.exportV2Json();
-      final saved = await _backupFiles.exportBackup(contents);
+      final export = await widget.backupService!.exportV2();
+      final saved = await _backupFiles.exportBackup(export.json);
       if (saved) {
         try {
           await widget.backupReminders?.recordBackupCreated(DateTime.now());
@@ -179,9 +179,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         }
       }
       if (!mounted) return;
-      _showBackupMessage(
-        saved ? 'Резервная копия сохранена' : 'Не удалось сохранить файл',
-      );
+      final skipped = export.skippedPhotos.length;
+      _showBackupMessage(switch ((saved, skipped)) {
+        (false, _) => 'Не удалось сохранить файл',
+        (true, 0) => 'Резервная копия сохранена',
+        (true, 1) => 'Резервная копия сохранена без 1 фото',
+        (true, final many) => 'Резервная копия сохранена без $many фото',
+      });
     } on Object catch (_) {
       if (mounted) _showBackupMessage('Не удалось создать резервную копию');
     }

@@ -43,6 +43,17 @@ class PassthroughPhotoBackupCodec implements PhotoBackupCodec {
   Future<String> restore(String embedded, String oldPath) async => oldPath;
 }
 
+/// An exported archive plus the photos that could not be embedded.
+class BackupExportResult {
+  const BackupExportResult(this.json, {this.skippedPhotos = const []});
+
+  final String json;
+
+  /// Photo paths that were left out because the file is gone or unreadable.
+  /// Records keep their `photoPath`, so the UI can warn about a partial backup.
+  final List<String> skippedPhotos;
+}
+
 /// Counts in an import result, used by the UI for a clear success message.
 class BackupImportResult {
   const BackupImportResult({
@@ -77,14 +88,21 @@ class BackupService {
   final LocalDataChanges? changes;
 
   /// Exports the legacy version 1 archive with embedded per-record photos.
-  Future<String> exportJson() =>
+  Future<String> exportJson() async =>
+      (await exportV1()).json;
+
+  /// Exports version 1 and reports photos that could not be embedded.
+  Future<BackupExportResult> exportV1() =>
       _export(version: currentVersion, embedRecordPhotos: true);
 
   /// Exports version 2, storing each photo only once under the root `photos`.
-  Future<String> exportV2Json() =>
+  Future<String> exportV2Json() async => (await exportV2()).json;
+
+  /// Exports version 2 and reports photos that could not be embedded.
+  Future<BackupExportResult> exportV2() =>
       _export(version: compactVersion, embedRecordPhotos: false);
 
-  Future<String> _export({
+  Future<BackupExportResult> _export({
     required int version,
     required bool embedRecordPhotos,
   }) async {
@@ -116,12 +134,20 @@ class BackupService {
       for (final entry in library.history.values)
         if (_isPhotoPath(entry.outfit.photoPath)) entry.outfit.photoPath!,
     };
+    final skipped = <String>[];
     for (final path in paths) {
-      final embedded = await photos.encode(path);
+      // A single missing or unreadable photo must not break the whole backup:
+      // keep the record, skip its image and report it to the caller.
+      String? embedded;
+      try {
+        embedded = await photos.encode(path);
+      } on Object catch (_) {
+        embedded = null;
+      }
       if (embedded != null && embedded.startsWith('data:')) {
         photosByPath[path] = embedded;
       } else {
-        throw StateError('Не удалось добавить фото в резервную копию: $path');
+        skipped.add(path);
       }
     }
 
@@ -129,7 +155,7 @@ class BackupService {
       return embedRecordPhotos ? _encodePhoto(record, photosByPath) : record;
     }
 
-    return const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
+    final json = const JsonEncoder.withIndent('  ').convert(<String, dynamic>{
       'format': formatName,
       'version': version,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
@@ -153,6 +179,7 @@ class BackupService {
       'preferences': preferences.map((entry) => entry.toJson()).toList(),
       'photos': photosByPath,
     });
+    return BackupExportResult(json, skippedPhotos: skipped);
   }
 
   Future<BackupImportResult> importJson(String source) async {
