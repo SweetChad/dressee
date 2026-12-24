@@ -18,6 +18,8 @@ import 'package:dressee/ui/wardrobe/photo_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_outfit_sheet.dart';
+import 'look_card.dart';
+import 'look_detail_page.dart';
 import 'slide_away_bar.dart';
 
 /// Recommendations screen showing saved and freshly generated outfits.
@@ -74,6 +76,8 @@ class _LooksScreenState extends State<LooksScreen>
   double? _lastListPixels;
   double _downAccum = 0;
   double _upAccum = 0;
+  bool _detailOpen = false;
+  final Map<int, FocusNode> _cardFocusNodes = <int, FocusNode>{};
 
   static const _hideAfterPx = 60.0;
   static const _showAfterPx = 24.0;
@@ -83,6 +87,78 @@ class _LooksScreenState extends State<LooksScreen>
   /// warning) shrink the body, and a purely fractional height would push the
   /// fixed rows out of bounds.
   static const _minContextPanelHeight = 112.0;
+
+  FocusNode _focusNodeFor(int index) => _cardFocusNodes.putIfAbsent(
+    index,
+    () => FocusNode(debugLabel: 'looks-card-$index'),
+  );
+
+  /// Flags and callbacks shared by the feed card and the full-screen detail,
+  /// so a morph keeps a single visual anchor with identical actions.
+  ({
+    bool isLiked,
+    bool isDisliked,
+    VoidCallback? onLike,
+    VoidCallback? onDislike,
+    VoidCallback? onFavorite,
+    VoidCallback? onHistory,
+    VoidCallback? onShare,
+  }) _cardState(Recommendation recommendation) {
+    final verdict = _verdicts[combinationKeyFor(recommendation.itemIds)];
+    return (
+      isLiked: verdict == OutfitVerdict.like,
+      isDisliked: verdict == OutfitVerdict.dislike,
+      onLike: widget.preferences == null
+          ? null
+          : () => _setVerdict(recommendation, OutfitVerdict.like),
+      onDislike: widget.preferences == null
+          ? null
+          : () => _setVerdict(recommendation, OutfitVerdict.dislike),
+      onFavorite: widget.library == null
+          ? null
+          : () => _addFavorite(recommendation),
+      onHistory: widget.library == null
+          ? null
+          : () => _addToHistory(recommendation),
+      onShare: widget.shareService == null
+          ? null
+          : () => _share(recommendation),
+    );
+  }
+
+  Future<void> _openLookDetail(
+    int index,
+    Recommendation recommendation,
+  ) async {
+    if (_detailOpen || !mounted) {
+      return;
+    }
+    _detailOpen = true;
+    final state = _cardState(recommendation);
+    try {
+      await openLookDetail(
+        context,
+        index: index,
+        recommendation: recommendation,
+        itemNames: _itemNames,
+        savedName: _outfitNames[recommendation.outfitId],
+        isLiked: state.isLiked,
+        isDisliked: state.isDisliked,
+        onLike: state.onLike,
+        onDislike: state.onDislike,
+        onFavorite: state.onFavorite,
+        onHistory: state.onHistory,
+        onShare: state.onShare,
+        outfitContext: _context,
+        morph: !MediaQuery.disableAnimationsOf(context),
+      );
+    } finally {
+      _detailOpen = false;
+      if (mounted) {
+        _cardFocusNodes[index]?.requestFocus();
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -115,6 +191,9 @@ class _LooksScreenState extends State<LooksScreen>
     widget.dataChanges?.removeListener(_onDataChanged);
     _menuAnim.dispose();
     _expandAnim.dispose();
+    for (final node in _cardFocusNodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -592,221 +671,30 @@ class _LooksScreenState extends State<LooksScreen>
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, index) {
         final recommendation = recommendations[index];
-        final verdict = _verdicts[combinationKeyFor(recommendation.itemIds)];
-        return _LookCard(
+        final state = _cardState(recommendation);
+        final card = LookCard(
           index: index,
           recommendation: recommendation,
           itemNames: _itemNames,
           savedName: _outfitNames[recommendation.outfitId],
-          isLiked: verdict == OutfitVerdict.like,
-          isDisliked: verdict == OutfitVerdict.dislike,
-          onLike: widget.preferences == null
-              ? null
-              : () => _setVerdict(recommendation, OutfitVerdict.like),
-          onDislike: widget.preferences == null
-              ? null
-              : () => _setVerdict(recommendation, OutfitVerdict.dislike),
-          onFavorite: widget.library == null
-              ? null
-              : () => _addFavorite(recommendation),
-          onHistory: widget.library == null
-              ? null
-              : () => _addToHistory(recommendation),
-          onShare: widget.shareService == null
-              ? null
-              : () => _share(recommendation),
+          isLiked: state.isLiked,
+          isDisliked: state.isDisliked,
+          onLike: state.onLike,
+          onDislike: state.onDislike,
+          onFavorite: state.onFavorite,
+          onHistory: state.onHistory,
+          onShare: state.onShare,
+          onTap: () => _openLookDetail(index, recommendation),
+          focusNode: _focusNodeFor(index),
+        );
+        if (MediaQuery.disableAnimationsOf(context)) {
+          return card;
+        }
+        return Hero(
+          tag: lookCardHeroTag(index),
+          child: Material(color: Colors.transparent, child: card),
         );
       },
-    );
-  }
-}
-
-class _LookCard extends StatelessWidget {
-  const _LookCard({
-    required this.index,
-    required this.recommendation,
-    required this.itemNames,
-    this.savedName,
-    this.isLiked = false,
-    this.isDisliked = false,
-    this.onLike,
-    this.onDislike,
-    this.onFavorite,
-    this.onHistory,
-    this.onShare,
-  });
-
-  final int index;
-  final Recommendation recommendation;
-  final Map<String, String> itemNames;
-  final String? savedName;
-  final bool isLiked;
-  final bool isDisliked;
-  final VoidCallback? onLike;
-  final VoidCallback? onDislike;
-  final VoidCallback? onFavorite;
-  final VoidCallback? onHistory;
-  final VoidCallback? onShare;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isSaved = recommendation.outfitId != null;
-    final itemLabels = recommendation.itemIds
-        .map((id) => itemNames[id] ?? id)
-        .toList(growable: false);
-
-    return GlassCard(
-      key: Key('looks-item-$index'),
-      useBlur: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    savedName ??
-                        (isSaved ? 'Сохранённый образ' : 'Новый образ'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Container(
-                  key: Key('looks-score-$index'),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-                  ),
-                  child: Text(
-                    'Оценка стиля: ${recommendation.styleScore}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: AppColors.surface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.sm,
-              children: <Widget>[
-                for (final label in itemLabels)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.canvas,
-                      borderRadius: BorderRadius.circular(
-                        AppSpacing.radiusPill,
-                      ),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Text(label, style: theme.textTheme.labelMedium),
-                  ),
-              ],
-            ),
-            if (recommendation.reasons.isNotEmpty) ...<Widget>[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'Причины',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: AppColors.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              for (final reason in recommendation.reasons)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Padding(
-                        padding: EdgeInsets.only(top: AppSpacing.xs),
-                        child: Icon(
-                          Icons.circle,
-                          size: AppSpacing.xs,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(reason, style: theme.textTheme.bodyMedium),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-            if (onLike != null ||
-                onDislike != null ||
-                onFavorite != null ||
-                onHistory != null ||
-                onShare != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.md),
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: <Widget>[
-                  if (onLike != null)
-                    TextButton.icon(
-                      key: Key('looks-like-$index'),
-                      onPressed: onLike,
-                      icon: Icon(
-                        isLiked ? Icons.thumb_up : Icons.thumb_up_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Нравится'),
-                    ),
-                  if (onDislike != null)
-                    TextButton.icon(
-                      key: Key('looks-dislike-$index'),
-                      onPressed: onDislike,
-                      icon: Icon(
-                        isDisliked
-                            ? Icons.thumb_down
-                            : Icons.thumb_down_outlined,
-                        size: 18,
-                      ),
-                      label: const Text('Не нравится'),
-                    ),
-                  if (onFavorite != null)
-                    TextButton(
-                      key: Key('looks-favorite-$index'),
-                      onPressed: onFavorite,
-                      child: const Text('В избранное'),
-                    ),
-                  if (onHistory != null)
-                    TextButton(
-                      key: Key('looks-history-$index'),
-                      onPressed: onHistory,
-                      child: const Text('В историю'),
-                    ),
-                  if (onShare != null)
-                    TextButton(
-                      key: Key('looks-share-$index'),
-                      onPressed: onShare,
-                      child: const Text('Поделиться'),
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
