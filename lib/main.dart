@@ -183,7 +183,11 @@ class _RootShellState extends State<_RootShell> {
       label: 'Оценить образ',
       icon: Icons.grade_outlined,
     ),
-    LowerMenuAction(id: 'backup', label: 'Бэкап', icon: Icons.backup_outlined),
+    LowerMenuAction(
+      id: 'backup',
+      label: 'Резервная копия',
+      icon: Icons.backup_outlined,
+    ),
   ];
 
   BackupReminderRepository? get _backupReminders {
