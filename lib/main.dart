@@ -10,6 +10,7 @@ import 'package:dressee/services/share/platform_share_service.dart';
 import 'package:dressee/ui/common/storage_fallback_banner.dart';
 import 'package:dressee/ui/evaluation/evaluation_screen.dart';
 import 'package:dressee/ui/looks/looks_screen.dart';
+import 'package:dressee/ui/menu/lower_menu.dart';
 import 'package:dressee/ui/profile/backup_reminder_banner.dart';
 import 'package:dressee/ui/profile/profile_screen.dart';
 import 'package:dressee/ui/theme/app_theme.dart';
@@ -163,6 +164,31 @@ class _RootShellState extends State<_RootShell> {
   bool _showBackupReminder = false;
   bool _backupReminderDismissed = false;
   bool _schemaNoticeScheduled = false;
+  bool _menuOpen = false;
+  final ValueNotifier<int> _addItemTrigger = ValueNotifier<int>(0);
+  final ValueNotifier<int> _refreshLooksTrigger = ValueNotifier<int>(0);
+  static const List<LowerMenuAction> _menuActions = <LowerMenuAction>[
+    LowerMenuAction(
+      id: 'add-item',
+      label: 'Добавить вещь',
+      icon: Icons.add,
+    ),
+    LowerMenuAction(
+      id: 'refresh-looks',
+      label: 'Обновить образы',
+      icon: Icons.auto_awesome,
+    ),
+    LowerMenuAction(
+      id: 'evaluate-look',
+      label: 'Оценить образ',
+      icon: Icons.grade_outlined,
+    ),
+    LowerMenuAction(
+      id: 'backup',
+      label: 'Бэкап',
+      icon: Icons.backup_outlined,
+    ),
+  ];
 
   BackupReminderRepository? get _backupReminders {
     final preferences = widget.preferences;
@@ -203,6 +229,8 @@ class _RootShellState extends State<_RootShell> {
         photoStorage: widget.photoStorage,
         recognition: widget.recognition,
         dataChanges: widget.dataChanges,
+        hideAddButton: true,
+        addItemTrigger: _addItemTrigger,
       ),
       LooksScreen(
         recommendationService: _recommendations,
@@ -212,6 +240,7 @@ class _RootShellState extends State<_RootShell> {
         photoStorage: widget.photoStorage,
         preferences: widget.preferences,
         dataChanges: widget.dataChanges,
+        refreshTrigger: _refreshLooksTrigger,
       ),
       EvaluationScreen(
         wardrobe: widget.wardrobe,
@@ -335,7 +364,53 @@ class _RootShellState extends State<_RootShell> {
     if (storage is RecoverableLocalStorage) {
       storage.setRecoveryListener(null);
     }
+    _addItemTrigger.dispose();
+    _refreshLooksTrigger.dispose();
     super.dispose();
+  }
+
+  void _openMenu() {
+    if (_menuOpen) {
+      return;
+    }
+    setState(() => _menuOpen = true);
+  }
+
+  void _closeMenu() {
+    if (!_menuOpen) {
+      return;
+    }
+    setState(() => _menuOpen = false);
+  }
+
+  void _onMenuAction(LowerMenuAction action) {
+    setState(() {
+      _menuOpen = false;
+      switch (action.id) {
+        case 'add-item':
+          _selectedIndex = 0;
+        case 'refresh-looks':
+          _selectedIndex = 1;
+        case 'evaluate-look':
+          _selectedIndex = 2;
+        case 'backup':
+          _selectedIndex = 3;
+      }
+    });
+    _refreshBackupReminder();
+    if (action.id == 'add-item') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _addItemTrigger.value += 1;
+        }
+      });
+    } else if (action.id == 'refresh-looks') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _refreshLooksTrigger.value += 1;
+        }
+      });
+    }
   }
 
   @override
@@ -347,7 +422,7 @@ class _RootShellState extends State<_RootShell> {
             onDismiss: _dismissBackupReminder,
           )
         : null;
-    return Scaffold(
+    final scaffold = Scaffold(
       body: Column(
         children: <Widget>[
           if (storageFallback) const StorageFallbackBanner(),
@@ -401,6 +476,27 @@ class _RootShellState extends State<_RootShell> {
             ),
           ],
         ),
+      ),
+    );
+    return PopScope(
+      canPop: !_menuOpen,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _menuOpen) {
+          _closeMenu();
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          scaffold,
+          LowerMenu(
+            open: _menuOpen,
+            actions: _menuActions,
+            onOpen: _openMenu,
+            onClose: _closeMenu,
+            onActionSelected: _onMenuAction,
+          ),
+        ],
       ),
     );
   }

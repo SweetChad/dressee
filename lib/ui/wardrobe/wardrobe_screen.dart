@@ -12,6 +12,7 @@ import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_item_sheet.dart';
@@ -35,6 +36,8 @@ class WardrobeScreen extends StatefulWidget {
     this.photoStorage,
     this.dataChanges,
     this.outfits,
+    this.hideAddButton = false,
+    this.addItemTrigger,
   });
 
   final WardrobeRepository repository;
@@ -57,6 +60,10 @@ class WardrobeScreen extends StatefulWidget {
 
   /// Shared change signal so other tabs refresh after mutations.
   final LocalDataChanges? dataChanges;
+  /// Hides the local add button when a shell-level menu owns the opener.
+  final bool hideAddButton;
+  /// Incrementing signal that opens the add-item sheet from the shell menu.
+  final ValueListenable<int>? addItemTrigger;
 
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
@@ -85,14 +92,35 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
   void initState() {
     super.initState();
     widget.dataChanges?.addListener(_onDataChanged);
+    widget.addItemTrigger?.addListener(_onAddItemTriggered);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant WardrobeScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dataChanges != widget.dataChanges) {
+      oldWidget.dataChanges?.removeListener(_onDataChanged);
+      widget.dataChanges?.addListener(_onDataChanged);
+    }
+    if (oldWidget.addItemTrigger != widget.addItemTrigger) {
+      oldWidget.addItemTrigger?.removeListener(_onAddItemTriggered);
+      widget.addItemTrigger?.addListener(_onAddItemTriggered);
+    }
   }
 
   @override
   void dispose() {
     widget.dataChanges?.removeListener(_onDataChanged);
+    widget.addItemTrigger?.removeListener(_onAddItemTriggered);
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onAddItemTriggered() {
+    if (mounted) {
+      _openAddItem();
+    }
   }
 
   void _clearSearch() {
@@ -529,12 +557,14 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
               ),
           ],
         ),
-        floatingActionButton: FloatingActionButton(
-          key: const Key('wardrobe-add-button'),
-          onPressed: _openAddItem,
-          tooltip: 'Добавить вещь',
-          child: const Icon(Icons.add),
-        ),
+        floatingActionButton: widget.hideAddButton
+            ? null
+            : FloatingActionButton(
+                key: const Key('wardrobe-add-button'),
+                onPressed: _openAddItem,
+                tooltip: 'Добавить вещь',
+                child: const Icon(Icons.add),
+              ),
         body: _buildBody(),
       ),
     );

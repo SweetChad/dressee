@@ -15,6 +15,7 @@ import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
 import 'package:dressee/ui/wardrobe/photo_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'add_outfit_sheet.dart';
@@ -35,6 +36,7 @@ class LooksScreen extends StatefulWidget {
     this.photoStorage,
     this.preferences,
     this.dataChanges,
+    this.refreshTrigger,
   });
 
   final RecommendationService recommendationService;
@@ -46,6 +48,8 @@ class LooksScreen extends StatefulWidget {
   final PhotoStorage? photoStorage;
   final PreferenceRepository? preferences;
   final LocalDataChanges? dataChanges;
+  /// Incrementing signal that reloads recommendations from the shell menu.
+  final ValueListenable<int>? refreshTrigger;
 
   @override
   State<LooksScreen> createState() => _LooksScreenState();
@@ -166,7 +170,21 @@ class _LooksScreenState extends State<LooksScreen>
     _context = widget.initialContext;
     _contextSelector = _buildContextSelector();
     widget.dataChanges?.addListener(_onDataChanged);
+    widget.refreshTrigger?.addListener(_onRefreshTriggered);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant LooksScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dataChanges != widget.dataChanges) {
+      oldWidget.dataChanges?.removeListener(_onDataChanged);
+      widget.dataChanges?.addListener(_onDataChanged);
+    }
+    if (oldWidget.refreshTrigger != widget.refreshTrigger) {
+      oldWidget.refreshTrigger?.removeListener(_onRefreshTriggered);
+      widget.refreshTrigger?.addListener(_onRefreshTriggered);
+    }
   }
 
   Widget _buildContextSelector() {
@@ -189,6 +207,7 @@ class _LooksScreenState extends State<LooksScreen>
   @override
   void dispose() {
     widget.dataChanges?.removeListener(_onDataChanged);
+    widget.refreshTrigger?.removeListener(_onRefreshTriggered);
     _menuAnim.dispose();
     _expandAnim.dispose();
     for (final node in _cardFocusNodes.values) {
@@ -198,6 +217,13 @@ class _LooksScreenState extends State<LooksScreen>
   }
 
   void _onDataChanged() {
+    if (!mounted) {
+      return;
+    }
+    _load();
+  }
+
+  void _onRefreshTriggered() {
     if (!mounted) {
       return;
     }
