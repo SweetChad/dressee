@@ -60,8 +60,10 @@ class WardrobeScreen extends StatefulWidget {
 
   /// Shared change signal so other tabs refresh after mutations.
   final LocalDataChanges? dataChanges;
+
   /// Hides the local add button when a shell-level menu owns the opener.
   final bool hideAddButton;
+
   /// Incrementing signal that opens the add-item sheet from the shell menu.
   final ValueListenable<int>? addItemTrigger;
 
@@ -582,7 +584,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     final theme = Theme.of(context);
     final allItems = _items ?? const <WardrobeItem>[];
     if (allItems.isEmpty) {
-      return const _EmptyState();
+      return _EmptyState(onAdd: _openAddItem);
     }
     final items = _query.apply(allItems);
     return Column(
@@ -757,7 +759,9 @@ class _WardrobeItemCard extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
-  const _EmptyState();
+  const _EmptyState({required this.onAdd});
+
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -778,11 +782,18 @@ class _EmptyState extends StatelessWidget {
             Text('Гардероб пока пуст', style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Добавьте первую вещь кнопкой «+».',
+              'Добавьте первую вещь по фото, и приложение начнёт подбирать образы.',
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
               textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            ElevatedButton.icon(
+              key: const Key('wardrobe-empty-add'),
+              onPressed: onAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Добавить вещь'),
             ),
           ],
         ),
