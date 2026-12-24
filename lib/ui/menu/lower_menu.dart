@@ -37,6 +37,7 @@ class LowerMenu extends StatefulWidget {
     required this.onClose,
     required this.onActionSelected,
     this.baseBottomOffset = 92.0,
+    this.showOpenerButton = true,
   });
 
   final bool open;
@@ -48,6 +49,14 @@ class LowerMenu extends StatefulWidget {
   /// Distance from the bottom edge to the floating button, covering the
   /// persistent navigation bar. Keyboard insets push the menu above them.
   final double baseBottomOffset;
+
+  /// Whether the menu draws its own floating add button.
+  ///
+  /// Set to `false` when the opener lives elsewhere, for example as the last
+  /// destination of the bottom navigation bar. In that mode the scrim stops at
+  /// the top of the bar (so the bar stays visible and tappable) and the panel
+  /// sits just above it, aligned to the right edge.
+  final bool showOpenerButton;
 
   @override
   State<LowerMenu> createState() => _LowerMenuState();
@@ -111,7 +120,7 @@ class _LowerMenuState extends State<LowerMenu>
       });
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || widget.open) {
+        if (!mounted || widget.open || !widget.showOpenerButton) {
           return;
         }
         _fabFocusNode.requestFocus();
@@ -130,9 +139,11 @@ class _LowerMenuState extends State<LowerMenu>
     }
     final start = 0.08 + index * 0.06;
     final end = math.min(1.0, start + 0.58);
-    return Interval(start, end, curve: Curves.easeOutCubic).transform(
-      progress.clamp(0.0, 1.0),
-    );
+    return Interval(
+      start,
+      end,
+      curve: Curves.easeOutCubic,
+    ).transform(progress.clamp(0.0, 1.0));
   }
 
   Widget _buildTile(
@@ -265,7 +276,10 @@ class _LowerMenuState extends State<LowerMenu>
       keyboardInset > 0 ? keyboardInset + AppSpacing.lg : 0.0,
     );
     const fabSize = 56.0;
-    final panelBottom = fabBottom + fabSize + AppSpacing.md;
+    final showButton = widget.showOpenerButton;
+    final panelBottom = showButton
+        ? fabBottom + fabSize + AppSpacing.md
+        : fabBottom + AppSpacing.sm;
 
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
@@ -281,7 +295,10 @@ class _LowerMenuState extends State<LowerMenu>
           builder: (context, constraints) {
             final panelMaxHeight = math.max(
               0.0,
-              math.min(420.0, constraints.maxHeight - panelBottom - AppSpacing.lg),
+              math.min(
+                420.0,
+                constraints.maxHeight - panelBottom - AppSpacing.lg,
+              ),
             );
             return AnimatedBuilder(
               animation: _controller,
@@ -294,7 +311,11 @@ class _LowerMenuState extends State<LowerMenu>
                   fit: StackFit.expand,
                   children: <Widget>[
                     if (showOverlay)
-                      Positioned.fill(
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        bottom: showButton ? 0 : fabBottom,
                         child: IgnorePointer(
                           ignoring: !widget.open,
                           child: GestureDetector(
@@ -333,32 +354,35 @@ class _LowerMenuState extends State<LowerMenu>
                           ),
                         ),
                       ),
-                    Positioned(
-                      right: AppSpacing.lg,
-                      bottom: fabBottom,
-                      child: FloatingActionButton(
-                        key: const Key('lower-menu-button'),
-                        heroTag: null,
-                        focusNode: _fabFocusNode,
-                        tooltip: widget.open
-                            ? 'Закрыть меню'
-                            : 'Быстрые действия',
-                        onPressed: widget.open ? widget.onClose : widget.onOpen,
-                        child: AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, child) {
-                            final angle = motionDisabled
-                                ? (widget.open ? 1.0 : 0.0)
-                                : _controller.value;
-                            return Transform.rotate(
-                              angle: angle * math.pi / 4,
-                              child: child,
-                            );
-                          },
-                          child: const Icon(Icons.add),
+                    if (showButton)
+                      Positioned(
+                        right: AppSpacing.lg,
+                        bottom: fabBottom,
+                        child: FloatingActionButton(
+                          key: const Key('lower-menu-button'),
+                          heroTag: null,
+                          focusNode: _fabFocusNode,
+                          tooltip: widget.open
+                              ? 'Закрыть меню'
+                              : 'Быстрые действия',
+                          onPressed: widget.open
+                              ? widget.onClose
+                              : widget.onOpen,
+                          child: AnimatedBuilder(
+                            animation: _controller,
+                            builder: (context, child) {
+                              final angle = motionDisabled
+                                  ? (widget.open ? 1.0 : 0.0)
+                                  : _controller.value;
+                              return Transform.rotate(
+                                angle: angle * math.pi / 4,
+                                child: child,
+                              );
+                            },
+                            child: const Icon(Icons.add),
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 );
               },

@@ -165,14 +165,14 @@ class _RootShellState extends State<_RootShell> {
   bool _backupReminderDismissed = false;
   bool _schemaNoticeScheduled = false;
   bool _menuOpen = false;
+
+  /// Index of the add button in the bottom bar. It is the last destination and
+  /// does not switch a tab: it only opens or closes the quick-action menu.
+  static const int _addDestinationIndex = 4;
   final ValueNotifier<int> _addItemTrigger = ValueNotifier<int>(0);
   final ValueNotifier<int> _refreshLooksTrigger = ValueNotifier<int>(0);
   static const List<LowerMenuAction> _menuActions = <LowerMenuAction>[
-    LowerMenuAction(
-      id: 'add-item',
-      label: 'Добавить вещь',
-      icon: Icons.add,
-    ),
+    LowerMenuAction(id: 'add-item', label: 'Добавить вещь', icon: Icons.add),
     LowerMenuAction(
       id: 'refresh-looks',
       label: 'Обновить образы',
@@ -183,11 +183,7 @@ class _RootShellState extends State<_RootShell> {
       label: 'Оценить образ',
       icon: Icons.grade_outlined,
     ),
-    LowerMenuAction(
-      id: 'backup',
-      label: 'Бэкап',
-      icon: Icons.backup_outlined,
-    ),
+    LowerMenuAction(id: 'backup', label: 'Бэкап', icon: Icons.backup_outlined),
   ];
 
   BackupReminderRepository? get _backupReminders {
@@ -448,9 +444,20 @@ class _RootShellState extends State<_RootShell> {
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
-          selectedIndex: _selectedIndex,
+          selectedIndex: _menuOpen ? _addDestinationIndex : _selectedIndex,
           onDestinationSelected: (index) {
-            setState(() => _selectedIndex = index);
+            if (index == _addDestinationIndex) {
+              if (_menuOpen) {
+                _closeMenu();
+              } else {
+                _openMenu();
+              }
+              return;
+            }
+            setState(() {
+              _selectedIndex = index;
+              _menuOpen = false;
+            });
             _refreshBackupReminder();
           },
           destinations: const [
@@ -474,6 +481,12 @@ class _RootShellState extends State<_RootShell> {
               selectedIcon: Icon(Icons.person),
               label: 'Профиль',
             ),
+            NavigationDestination(
+              key: Key('lower-menu-button'),
+              icon: Icon(Icons.add_circle_outline),
+              selectedIcon: Icon(Icons.close),
+              label: 'Добавить',
+            ),
           ],
         ),
       ),
@@ -492,6 +505,7 @@ class _RootShellState extends State<_RootShell> {
           LowerMenu(
             open: _menuOpen,
             actions: _menuActions,
+            showOpenerButton: false,
             onOpen: _openMenu,
             onClose: _closeMenu,
             onActionSelected: _onMenuAction,
