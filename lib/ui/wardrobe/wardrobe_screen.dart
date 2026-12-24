@@ -1,4 +1,5 @@
 import 'package:dressee/data/data.dart';
+import 'package:dressee/data/library/library_repository.dart';
 import 'package:dressee/data/local/local_data_changes.dart';
 import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/local/photo_storage.dart';
@@ -38,6 +39,7 @@ class WardrobeScreen extends StatefulWidget {
     this.outfits,
     this.hideAddButton = false,
     this.addItemTrigger,
+    this.library,
   });
 
   final WardrobeRepository repository;
@@ -66,6 +68,10 @@ class WardrobeScreen extends StatefulWidget {
 
   /// Incrementing signal that opens the add-item sheet from the shell menu.
   final ValueListenable<int>? addItemTrigger;
+
+  /// Favorites and history that can still reference a photo after its item
+  /// is deleted.
+  final LibraryRepository? library;
 
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
@@ -381,6 +387,23 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         } on Object catch (_) {
           // If outfits cannot be checked, keep the photo rather than risk
           // deleting a file that is still in use.
+          return;
+        }
+      }
+      final library = widget.library;
+      if (library != null) {
+        try {
+          final favorites = await library.getFavorites();
+          if (favorites.any((outfit) => outfit.photoPath == photoPath)) {
+            return;
+          }
+          final history = await library.getHistory();
+          if (history.any((entry) => entry.outfit.photoPath == photoPath)) {
+            return;
+          }
+        } on Object catch (_) {
+          // If the library cannot be checked, keep the photo rather than
+          // risk deleting a file that is still in use.
           return;
         }
       }

@@ -231,6 +231,7 @@ class _RootShellState extends State<_RootShell> {
         dataChanges: widget.dataChanges,
         hideAddButton: true,
         addItemTrigger: _addItemTrigger,
+        library: widget.library,
       ),
       LooksScreen(
         recommendationService: _recommendations,
