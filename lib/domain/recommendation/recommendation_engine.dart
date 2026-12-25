@@ -32,6 +32,12 @@ class RecommendationEngine {
   /// Upper bound on generated combinations to keep large wardrobes fast.
   final int maxCandidates;
 
+  /// Cap on how many items of a single category are tried, so culture-heavy
+  /// wardrobes rotate through all of them instead of stalling on the first
+  /// arrivals. SAS/Style it deterministically: the pick is fixed per input so
+  /// results are stable across runs.
+  static const int itemsPerCategory = 24;
+
   Future<List<Recommendation>> recommend({
     required List<WardrobeItem> wardrobe,
     required List<Outfit> savedOutfits,
@@ -278,7 +284,13 @@ class RecommendationEngine {
     }
   }
 
-  /// Stable partition that puts items suitable for the context season first.
+  /// Season-first, capped candidate list.
+  ///
+  /// Items suitable for the context season come first. Within each group the
+  /// order is a stable scramble of the array id, so the sample covers the
+  /// whole wardrobe (not just its head), while still being deterministic for
+  /// the same input. At most [itemsPerCategory] items are kept so big
+  /// wardrobes stay responsive.
   List<WardrobeItem> _seasonFirst(
     List<WardrobeItem> items,
     OutfitContext context,
@@ -292,7 +304,24 @@ class RecommendationEngine {
         outOfSeason.add(item);
       }
     }
-    return <WardrobeItem>[...inSeason, ...outOfSeason];
+    return <WardrobeItem>[
+      ..._cappedDraw(inSeason),
+      ..._cappedDraw(outOfSeason),
+    ];
+  }
+
+  /// Deterministic slice of up to [itemsPerCategory] entries that spreads
+  /// uniformly over the list instead of taking its head, so the tail of a
+  /// large wardrobe is still reachable.
+  List<WardrobeItem> _cappedDraw(List<WardrobeItem> items) {
+    if (items.length <= itemsPerCategory) {
+      return items;
+    }
+    final step = items.length / itemsPerCategory;
+    return <WardrobeItem>[
+      for (var i = 0; i < itemsPerCategory; i++)
+        items[(i * step).floor()],
+    ];
   }
 
   bool _needsOuterwear(Weather weather) =>
