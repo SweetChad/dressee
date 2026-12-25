@@ -16,6 +16,7 @@ import 'package:dressee/ui/profile/profile_screen.dart';
 import 'package:dressee/ui/theme/app_theme.dart';
 import 'package:dressee/ui/theme/glass.dart';
 import 'package:dressee/ui/wardrobe/wardrobe_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> main() async {
@@ -58,6 +59,79 @@ Future<void> main() async {
   );
 }
 
+/// Routes uncaught Flutter and platform errors into [log].
+///
+/// Returns a callback that restores the previous handlers, so tests and hot
+/// restart do not stack global hooks.
+VoidCallback dresseeErrorReporting(LocalErrorLog log) {
+  final previousFlutterError = FlutterError.onError;
+  final previousPlatformError = PlatformDispatcher.instance.onError;
+
+  FlutterError.onError = (details) {
+    log.record(
+      details.library ?? 'Flutter',
+      details: details.exceptionAsString(),
+    );
+    if (previousFlutterError != null) {
+      previousFlutterError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    // Log only: keep the error unhandled so platform tooling still sees it.
+    log.record('Platform', details: error.toString());
+    return previousPlatformError?.call(error, stack) ?? false;
+  };
+
+  return () {
+    FlutterError.onError = previousFlutterError;
+    PlatformDispatcher.instance.onError = previousPlatformError;
+  };
+}
+
+/// Installs [dresseeErrorReporting] for the lifetime of the subtree.
+///
+/// Kept separate from [DresseeApp] so widget tests can verify the global
+/// handlers without a full app (the test binding resets them per frame).
+class DresseeAppLog extends StatefulWidget {
+  const DresseeAppLog({super.key, required this.log, required this.child});
+
+  final LocalErrorLog log;
+  final Widget child;
+
+  @override
+  State<DresseeAppLog> createState() => _DresseeAppLogState();
+}
+
+class _DresseeAppLogState extends State<DresseeAppLog> {
+  late VoidCallback _stop;
+
+  @override
+  void initState() {
+    super.initState();
+    _stop = dresseeErrorReporting(widget.log);
+  }
+
+  @override
+  void didUpdateWidget(covariant DresseeAppLog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.log != widget.log) {
+      _stop();
+      _stop = dresseeErrorReporting(widget.log);
+    }
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Root widget of the dressee app.
 class DresseeApp extends StatelessWidget {
   DresseeApp({
@@ -98,6 +172,13 @@ class DresseeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return DresseeAppLog(
+      log: errorLog,
+      child: _buildApp(context),
+    );
+  }
+
+  Widget _buildApp(BuildContext context) {
     return MaterialApp(
       title: 'dressee',
       debugShowCheckedModeBanner: false,
