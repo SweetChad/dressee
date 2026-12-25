@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:html' as html;
+import 'dart:typed_data';
 
 import 'backup_file_api.dart';
 
@@ -9,13 +10,15 @@ BackupFileService createBackupFileService() => _WebBackupFileService();
 
 class _WebBackupFileService implements BackupFileService {
   @override
-  Future<bool> exportBackup(String contents) async {
-    final blob = html.Blob(<Object>[
-      contents,
-    ], 'application/json;charset=utf-8');
+  Future<bool> exportBackup(Stream<List<int>> contents) async {
+    final chunks = <Uint8List>[];
+    await for (final chunk in contents) {
+      chunks.add(chunk is Uint8List ? chunk : Uint8List.fromList(chunk));
+    }
+    final blob = html.Blob(chunks, 'application/zip');
     final url = html.Url.createObjectUrlFromBlob(blob);
     final anchor = html.AnchorElement(href: url)
-      ..download = 'dressee-backup.json'
+      ..download = 'dressee-backup.zip'
       ..style.display = 'none';
     html.document.body?.append(anchor);
     anchor.click();
@@ -25,10 +28,10 @@ class _WebBackupFileService implements BackupFileService {
   }
 
   @override
-  Future<String?> importBackup() {
-    final completer = Completer<String?>();
+  Future<List<int>?> importBackup() {
+    final completer = Completer<List<int>?>();
     final input = html.FileUploadInputElement()
-      ..accept = '.json,application/json'
+      ..accept = '.zip,.json,application/zip,application/json'
       ..style.display = 'none';
     html.document.body?.append(input);
     input.onChange.listen((_) async {
@@ -39,10 +42,13 @@ class _WebBackupFileService implements BackupFileService {
           completer.complete(null);
         }
       } else {
-        final reader = html.FileReader()..readAsText(file);
+        final reader = html.FileReader()..readAsArrayBuffer(file);
         await reader.onLoad.first;
         if (!completer.isCompleted) {
-          completer.complete(reader.result as String?);
+          final result = reader.result;
+          completer.complete(
+            result is ByteBuffer ? Uint8List.view(result) : null,
+          );
         }
       }
       input.remove();

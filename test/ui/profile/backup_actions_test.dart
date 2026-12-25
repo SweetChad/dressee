@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/local.dart';
 import 'package:dressee/domain/models/models.dart';
@@ -8,18 +10,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class FakeBackupFiles implements BackupFileService {
-  String? exportContents;
-  String? importContents;
+  List<int>? exportContents;
+  List<int>? importContents;
   bool exportResult = true;
 
   @override
-  Future<bool> exportBackup(String contents) async {
-    exportContents = contents;
+  Future<bool> exportBackup(Stream<List<int>> contents) async {
+    final bytes = <int>[];
+    await for (final chunk in contents) {
+      bytes.addAll(chunk);
+    }
+    exportContents = bytes;
     return exportResult;
   }
 
   @override
-  Future<String?> importBackup() async => importContents;
+  Future<List<int>?> importBackup() async => importContents;
 }
 
 WardrobeItem buildItem() => WardrobeItem(
@@ -67,7 +73,7 @@ void main() {
     expect(find.byKey(const Key('backup-menu')), findsNothing);
   });
 
-  testWidgets('exports a JSON backup and confirms it was saved', (tester) async {
+  testWidgets('exports a zip backup and confirms it was saved', (tester) async {
     final storage = InMemoryLocalStorage();
     final files = FakeBackupFiles();
 
@@ -85,7 +91,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(files.exportContents, isNotNull);
-    expect(files.exportContents, contains('"format": "dressee-backup"'));
+    expect(files.exportContents!.sublist(0, 2), <int>[0x50, 0x4b]);
+    final raw = latin1.decode(files.exportContents!);
+    expect(raw, contains('manifest.json'));
+    expect(raw, contains('data.json'));
     expect(find.text('Резервная копия сохранена'), findsOneWidget);
   });
 
@@ -93,7 +102,11 @@ void main() {
       (tester) async {
     final sourceStorage = InMemoryLocalStorage();
     await LocalWardrobeRepository(storage: sourceStorage).save(buildItem());
-    final archive = await backupServiceFor(sourceStorage).exportJson();
+    final export = await backupServiceFor(sourceStorage).exportArchive();
+    final archive = <int>[];
+    await for (final chunk in export.bytes) {
+      archive.addAll(chunk);
+    }
 
     final targetStorage = InMemoryLocalStorage();
     final files = FakeBackupFiles()..importContents = archive;
@@ -123,7 +136,7 @@ void main() {
   testWidgets('rejects a file from another format without a confirmation dialog',
       (tester) async {
     final files = FakeBackupFiles()
-      ..importContents = '{"format":"other","version":1}';
+      ..importContents = utf8.encode('{"format":"other","version":1}');
 
     await tester.pumpWidget(
       wrap(
@@ -145,7 +158,9 @@ void main() {
   testWidgets('keeps the data when the user cancels import', (tester) async {
     final sourceStorage = InMemoryLocalStorage();
     await LocalWardrobeRepository(storage: sourceStorage).save(buildItem());
-    final archive = await backupServiceFor(sourceStorage).exportJson();
+    final archive = utf8.encode(
+      await backupServiceFor(sourceStorage).exportJson(),
+    );
     final targetStorage = InMemoryLocalStorage();
     final files = FakeBackupFiles()..importContents = archive;
 

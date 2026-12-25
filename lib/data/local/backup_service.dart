@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
@@ -10,6 +11,7 @@ import 'local_storage.dart';
 import 'local_storage_keys.dart';
 import 'local_write_queue.dart';
 import 'backup_photo_codec.dart';
+import 'zip_archive.dart';
 
 export 'backup_photo_codec.dart';
 
@@ -54,6 +56,16 @@ class BackupExportResult {
   final List<String> skippedPhotos;
 }
 
+/// A ZIP archive export whose bytes are generated lazily while consumed.
+class BackupArchiveExport {
+  BackupArchiveExport(this.bytes, this.skippedPhotos);
+
+  final Stream<List<int>> bytes;
+
+  /// Filled while [bytes] is consumed with photo paths that could not be read.
+  final List<String> skippedPhotos;
+}
+
 /// Counts in an import result, used by the UI for a clear success message.
 class BackupImportResult {
   const BackupImportResult({
@@ -82,6 +94,7 @@ class BackupService {
   static const String formatName = 'dressee-backup';
   static const int currentVersion = 1;
   static const int compactVersion = 2;
+  static const int archiveVersion = 3;
 
   final LocalStorage storage;
   final PhotoBackupCodec photos;
@@ -101,6 +114,109 @@ class BackupService {
   /// Exports version 2 and reports photos that could not be embedded.
   Future<BackupExportResult> exportV2() =>
       _export(version: compactVersion, embedRecordPhotos: false);
+
+  /// Exports format 3: a ZIP archive with `manifest.json`, `data.json` and
+  /// each photo stored once as a binary file under `photos/`.
+  ///
+  /// The stream reads and adds one photo at a time, so the whole archive is
+  /// never held in memory while it is written to disk.
+  Future<BackupArchiveExport> exportArchive() async {
+    final raw = <String, String?>{
+      for (final key in LocalBackupKeys.all) key: await storage.read(key),
+    };
+    final wardrobe = _decodeList<WardrobeItem>(
+      raw[LocalBackupKeys.wardrobe],
+      WardrobeItem.fromJson,
+    );
+    final outfits = _decodeList<Outfit>(
+      raw[LocalBackupKeys.outfits],
+      Outfit.fromJson,
+    );
+    final library = _decodeLibrary(raw[LocalBackupKeys.library]);
+    final preferences = _decodeList<OutfitFeedback>(
+      raw[LocalBackupKeys.preferences],
+      OutfitFeedback.fromJson,
+    );
+    final paths = <String>{
+      for (final item in wardrobe)
+        if (_isPhotoPath(item.photoPath)) item.photoPath!,
+      for (final outfit in outfits)
+        if (_isPhotoPath(outfit.photoPath)) outfit.photoPath!,
+      for (final outfit in library.favorites.values)
+        if (_isPhotoPath(outfit.photoPath)) outfit.photoPath!,
+      for (final entry in library.history.values)
+        if (_isPhotoPath(entry.outfit.photoPath)) entry.outfit.photoPath!,
+    };
+    final skipped = <String>[];
+
+    Stream<List<int>> build() async* {
+      final encoder = ZipStreamEncoder();
+      final photoEntries = <String, String>{};
+      var index = 0;
+      for (final path in paths) {
+        index += 1;
+        // A single missing or unreadable photo must not break the archive:
+        // keep the record, omit its file and report it to the caller.
+        String? embedded;
+        try {
+          embedded = await photos.encode(path);
+        } on Object catch (_) {
+          embedded = null;
+        }
+        final bytes = _decodePhotoData(embedded);
+        if (bytes == null) {
+          skipped.add(path);
+          continue;
+        }
+        final entryName =
+            'photos/${index.toString().padLeft(4, '0')}${_photoExtension(path)}';
+        photoEntries[path] = entryName;
+        yield* encoder.addFile(entryName, bytes);
+      }
+
+      final exportedAt = DateTime.now().toUtc().toIso8601String();
+      final data = <String, dynamic>{
+        'format': formatName,
+        'version': archiveVersion,
+        'exportedAt': exportedAt,
+        'wardrobe': wardrobe.map((item) => item.toJson()).toList(),
+        'outfits': outfits.map((outfit) => outfit.toJson()).toList(),
+        'favorites': library.favorites.values
+            .map((outfit) => outfit.toJson())
+            .toList(),
+        'history': library.history.values
+            .map(
+              (entry) => <String, dynamic>{
+                'outfit': entry.outfit.toJson(),
+                'shownAt': entry.shownAt.toIso8601String(),
+              },
+            )
+            .toList(),
+        'preferences': preferences.map((entry) => entry.toJson()).toList(),
+        'photos': photoEntries,
+      };
+      final manifest = <String, dynamic>{
+        'format': formatName,
+        'version': archiveVersion,
+        'exportedAt': exportedAt,
+        'wardrobeCount': wardrobe.length,
+        'outfitCount': outfits.length,
+        'favoriteCount': library.favorites.length,
+        'historyCount': library.history.length,
+        'preferenceCount': preferences.length,
+        'photoCount': photoEntries.length,
+        'skippedPhotos': List<String>.from(skipped),
+      };
+      yield* encoder.addFile(
+        'manifest.json',
+        utf8.encode(jsonEncode(manifest)),
+      );
+      yield* encoder.addFile('data.json', utf8.encode(jsonEncode(data)));
+      yield encoder.finish();
+    }
+
+    return BackupArchiveExport(build(), skipped);
+  }
 
   Future<BackupExportResult> _export({
     required int version,
@@ -183,7 +299,15 @@ class BackupService {
   }
 
   Future<BackupImportResult> importJson(String source) async {
-    final archive = _validate(source);
+    return _applyImport(_validate(source));
+  }
+
+  /// Imports a ZIP archive (format 3) or a legacy JSON archive (formats 1/2).
+  Future<BackupImportResult> importArchive(List<int> bytes) async {
+    return _applyImport(_validateArchiveBytes(bytes));
+  }
+
+  Future<BackupImportResult> _applyImport(_BackupArchive archive) async {
     final photoMap = archive.photos;
     final restoredPhotos = <String, String>{};
 
@@ -323,6 +447,91 @@ class BackupService {
     _validate(source);
   }
 
+  /// Validates a ZIP (format 3) or legacy JSON backup without writing data.
+  void validateArchive(List<int> bytes) {
+    _validateArchiveBytes(bytes);
+  }
+
+  _BackupArchive _validateArchiveBytes(List<int> bytes) {
+    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+    if (_looksLikeZip(data)) {
+      return _validateZip(data);
+    }
+    return _validate(_decodeUtf8(data));
+  }
+
+  _BackupArchive _validateZip(Uint8List source) {
+    try {
+      final entries = readZipArchive(source);
+      final manifestBytes = entries['manifest.json'];
+      final dataBytes = entries['data.json'];
+      if (manifestBytes == null || dataBytes == null) {
+        throw const FormatException('Архив повреждён');
+      }
+
+      Map<String, dynamic> decodeJsonObject(Uint8List bytes) {
+        try {
+          final decoded = jsonDecode(utf8.decode(bytes));
+          if (decoded is! Map) {
+            throw const FormatException('Архив повреждён');
+          }
+          return Map<String, dynamic>.from(decoded);
+        } on FormatException {
+          rethrow;
+        } on Object catch (_) {
+          throw const FormatException('Архив повреждён');
+        }
+      }
+
+      final manifest = decodeJsonObject(manifestBytes);
+      final root = decodeJsonObject(dataBytes);
+      if (manifest['format'] != formatName || root['format'] != formatName) {
+        throw const FormatException('Это не резервная копия dressee');
+      }
+      if (manifest['version'] != archiveVersion ||
+          root['version'] != archiveVersion) {
+        throw const FormatException('Версия резервной копии не поддерживается');
+      }
+      final rawPhotos = root['photos'];
+      if (rawPhotos is! Map) {
+        throw const FormatException('Поле "photos" повреждено');
+      }
+      final photos = <String, String>{};
+      for (final entry in rawPhotos.entries) {
+        if (entry.key is! String || entry.value is! String) {
+          throw const FormatException('Фото в резервной копии повреждено');
+        }
+        final entryName = entry.value as String;
+        final photoBytes = entries[entryName];
+        if (photoBytes == null || photoBytes.isEmpty) {
+          throw const FormatException('В архиве отсутствует файл фото');
+        }
+        photos[entry.key as String] = _photoDataUrl(photoBytes, entryName);
+      }
+      final allowedMissingPhotos = <String>{};
+      final rawSkipped = manifest['skippedPhotos'];
+      if (rawSkipped is! List) {
+        throw const FormatException('Манифест архива повреждён');
+      }
+      for (final value in rawSkipped) {
+        if (value is! String) {
+          throw const FormatException('Манифест архива повреждён');
+        }
+        allowedMissingPhotos.add(value);
+      }
+      return _validateDataset(
+        root,
+        photos: photos,
+        allowRootPhotoReferences: true,
+        allowedMissingPhotos: allowedMissingPhotos,
+      );
+    } on FormatException {
+      rethrow;
+    } on Object catch (error) {
+      throw FormatException('Резервная копия повреждена: $error');
+    }
+  }
+
   _BackupArchive _validate(String source) {
     try {
       final decoded = jsonDecode(source);
@@ -335,24 +544,6 @@ class BackupService {
       if (version != currentVersion && version != compactVersion) {
         throw const FormatException('Версия резервной копии не поддерживается');
       }
-      final allowRootPhotoReferences = version == compactVersion;
-
-      List<Map<String, dynamic>> mapList(String key) {
-        final value = root[key];
-        if (value is! List) throw FormatException('Поле "$key" повреждено');
-        return value.map((element) {
-          if (element is! Map) {
-            throw FormatException('Запись в "$key" повреждена');
-          }
-          return Map<String, dynamic>.from(element);
-        }).toList();
-      }
-
-      final rawWardrobe = mapList('wardrobe');
-      final rawOutfits = mapList('outfits');
-      final rawFavorites = mapList('favorites');
-      final rawHistory = mapList('history');
-      final preferences = mapList('preferences');
       final rawPhotos = root['photos'];
       if (rawPhotos is! Map) {
         throw const FormatException('Поле "photos" повреждено');
@@ -368,13 +559,47 @@ class BackupService {
         }
         photos[entry.key as String] = embedded;
       }
+      return _validateDataset(
+        root,
+        photos: photos,
+        allowRootPhotoReferences: version == compactVersion,
+      );
+    } on FormatException {
+      rethrow;
+    } on Object catch (error) {
+      throw FormatException('Резервная копия повреждена: $error');
+    }
+  }
 
+  _BackupArchive _validateDataset(
+    Map<String, dynamic> root, {
+    required Map<String, String> photos,
+    required bool allowRootPhotoReferences,
+    Set<String> allowedMissingPhotos = const <String>{},
+  }) {
+    List<Map<String, dynamic>> mapList(String key) {
+        final value = root[key];
+        if (value is! List) throw FormatException('Поле "$key" повреждено');
+        return value.map((element) {
+          if (element is! Map) {
+            throw FormatException('Запись в "$key" повреждена');
+          }
+          return Map<String, dynamic>.from(element);
+        }).toList();
+      }
+
+      final rawWardrobe = mapList('wardrobe');
+      final rawOutfits = mapList('outfits');
+      final rawFavorites = mapList('favorites');
+      final rawHistory = mapList('history');
+      final preferences = mapList('preferences');
       final wardrobe = rawWardrobe
           .map(
             (record) => _validatePhoto(
               record,
               photos,
               allowRootReference: allowRootPhotoReferences,
+              allowedMissingPhotos: allowedMissingPhotos,
             ),
           )
           .toList();
@@ -384,6 +609,7 @@ class BackupService {
               record,
               photos,
               allowRootReference: allowRootPhotoReferences,
+              allowedMissingPhotos: allowedMissingPhotos,
             ),
           )
           .toList();
@@ -393,6 +619,7 @@ class BackupService {
               record,
               photos,
               allowRootReference: allowRootPhotoReferences,
+              allowedMissingPhotos: allowedMissingPhotos,
             ),
           )
           .toList();
@@ -412,6 +639,7 @@ class BackupService {
           Map<String, dynamic>.from(entry['outfit'] as Map),
           photos,
           allowRootReference: allowRootPhotoReferences,
+          allowedMissingPhotos: allowedMissingPhotos,
         );
         Outfit.fromJson(outfit);
         history.add(<String, dynamic>{
@@ -430,11 +658,6 @@ class BackupService {
         preferences: preferences,
         photos: photos,
       );
-    } on FormatException {
-      rethrow;
-    } on Object catch (error) {
-      throw FormatException('Резервная копия повреждена: $error');
-    }
   }
 
   bool _isReadablePhotoData(String value) {
@@ -457,6 +680,7 @@ class BackupService {
     Map<String, dynamic> record,
     Map<String, String> photos, {
     bool allowRootReference = false,
+    Set<String> allowedMissingPhotos = const <String>{},
   }) {
     final copy = Map<String, dynamic>.from(record);
     final embedded = copy.remove('photoData');
@@ -472,7 +696,10 @@ class BackupService {
         throw const FormatException('Фото отсутствует в архиве');
       }
     } else if (allowRootReference) {
-      if (path is String && _isPhotoPath(path) && !photos.containsKey(path)) {
+      if (path is String &&
+          _isPhotoPath(path) &&
+          !photos.containsKey(path) &&
+          !allowedMissingPhotos.contains(path)) {
         throw const FormatException('В архиве отсутствует файл фото');
       }
     } else if (path case final String value when !value.startsWith('data:')) {
@@ -495,6 +722,53 @@ class BackupService {
 
   bool _isPhotoPath(String? path) =>
       path != null && path.isNotEmpty && !path.startsWith('data:');
+
+  bool _looksLikeZip(List<int> bytes) =>
+      bytes.length >= 2 && bytes[0] == 0x50 && bytes[1] == 0x4b;
+
+  String _decodeUtf8(List<int> bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw const FormatException('Это не резервная копия dressee');
+    }
+  }
+
+  Uint8List? _decodePhotoData(String? embedded) {
+    if (embedded == null) return null;
+    final match = RegExp(
+      r'^data:([^;,]+);base64,(.*)$',
+      dotAll: true,
+    ).firstMatch(embedded);
+    if (match == null) return null;
+    try {
+      return base64Decode(match.group(2)!.replaceAll(RegExp(r'\s+'), ''));
+    } on FormatException {
+      return null;
+    }
+  }
+
+  String _photoExtension(String path) {
+    final dot = path.lastIndexOf('.');
+    final separator = path.lastIndexOf(RegExp(r'[/\\]'));
+    if (dot <= separator) return '.jpg';
+    final extension = path.substring(dot).toLowerCase();
+    return switch (extension) {
+      '.jpg' || '.jpeg' || '.png' || '.gif' || '.webp' => extension,
+      _ => '.jpg',
+    };
+  }
+
+  String _photoMime(String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.png')) return 'image/png';
+    if (lower.endsWith('.gif')) return 'image/gif';
+    if (lower.endsWith('.webp')) return 'image/webp';
+    return 'image/jpeg';
+  }
+
+  String _photoDataUrl(Uint8List bytes, String entryName) =>
+      'data:${_photoMime(entryName)};base64,${base64Encode(bytes)}';
 
   List<T> _decodeList<T>(
     String? raw,

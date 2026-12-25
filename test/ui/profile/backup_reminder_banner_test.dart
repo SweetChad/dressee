@@ -8,16 +8,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _FakeBackupFiles implements BackupFileService {
-  String? exportContents;
+  List<int>? exportContents;
 
   @override
-  Future<bool> exportBackup(String contents) async {
-    exportContents = contents;
+  Future<bool> exportBackup(Stream<List<int>> contents) async {
+    final bytes = <int>[];
+    await for (final chunk in contents) {
+      bytes.addAll(chunk);
+    }
+    exportContents = bytes;
     return true;
   }
 
   @override
-  Future<String?> importBackup() async => null;
+  Future<List<int>?> importBackup() async => null;
 }
 
 WardrobeItem _item(String id, DateTime createdAt) => WardrobeItem(

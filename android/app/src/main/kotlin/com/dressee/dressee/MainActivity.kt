@@ -6,10 +6,11 @@ import android.net.Uri
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.OutputStream
 
 class MainActivity : FlutterActivity() {
     private var backupPendingResult: MethodChannel.Result? = null
-    private var pendingBackupContents: String? = null
+    private var backupOutputStream: OutputStream? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -47,37 +48,87 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "dressee/backup_files",
         ).setMethodCallHandler { call, result ->
-            if (backupPendingResult != null) {
-                result.error("busy", "A backup file operation is active", null)
-                return@setMethodCallHandler
-            }
             when (call.method) {
                 "export" -> {
-                    val contents = call.argument<String>("contents")
-                    if (contents == null) {
-                        result.error("invalid", "Backup contents are missing", null)
+                    if (backupPendingResult != null || backupOutputStream != null) {
+                        result.error("busy", "A backup file operation is active", null)
                         return@setMethodCallHandler
                     }
                     backupPendingResult = result
-                    pendingBackupContents = contents
                     val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
-                        putExtra(Intent.EXTRA_TITLE, "dressee-backup.json")
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_TITLE, "dressee-backup.zip")
                     }
                     startActivityForResult(intent, BACKUP_EXPORT_REQUEST)
                 }
+                "writeChunk" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val stream = backupOutputStream
+                    if (bytes == null || stream == null) {
+                        result.error("invalid", "No active backup export", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        stream.write(bytes)
+                        result.success(null)
+                    } catch (error: Exception) {
+                        closeOutputStream()
+                        result.error("io", error.message ?: "Backup write failed", null)
+                    }
+                }
+                "finishExport" -> {
+                    val stream = backupOutputStream
+                    if (stream == null) {
+                        result.error("invalid", "No active backup export", null)
+                        return@setMethodCallHandler
+                    }
+                    backupOutputStream = null
+                    try {
+                        stream.close()
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("io", error.message ?: "Backup close failed", null)
+                    }
+                }
+                "abortExport" -> {
+                    closeOutputStream()
+                    result.success(null)
+                }
                 "import" -> {
+                    if (backupPendingResult != null || backupOutputStream != null) {
+                        result.error("busy", "A backup file operation is active", null)
+                        return@setMethodCallHandler
+                    }
                     backupPendingResult = result
                     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                         addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/json"
+                        type = "*/*"
+                        putExtra(
+                            Intent.EXTRA_MIME_TYPES,
+                            arrayOf("application/zip", "application/json"),
+                        )
                     }
                     startActivityForResult(intent, BACKUP_IMPORT_REQUEST)
                 }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun closeOutputStream() {
+        val stream = backupOutputStream
+        backupOutputStream = null
+        try {
+            stream?.close()
+        } catch (_: Exception) {
+            // Nothing else to clean up.
+        }
+    }
+
+    override fun onDestroy() {
+        closeOutputStream()
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
@@ -90,25 +141,23 @@ class MainActivity : FlutterActivity() {
         backupPendingResult = null
         val uri: Uri? = data?.data
         if (resultCode != RESULT_OK || uri == null) {
-            pendingBackupContents = null
-            result.success(null)
+            result.success(if (requestCode == BACKUP_EXPORT_REQUEST) false else null)
             return
         }
         try {
             if (requestCode == BACKUP_EXPORT_REQUEST) {
-                val contents = pendingBackupContents ?: ""
-                pendingBackupContents = null
-                contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
-                    it.write(contents)
-                } ?: throw IllegalStateException("Cannot open destination")
+                val stream = contentResolver.openOutputStream(uri)
+                    ?: throw IllegalStateException("Cannot open destination")
+                backupOutputStream = stream
                 result.success(true)
             } else {
-                val contents = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    it.readText()
+                val contents = contentResolver.openInputStream(uri)?.use {
+                    it.readBytes()
                 } ?: throw IllegalStateException("Cannot open selected file")
                 result.success(contents)
             }
         } catch (error: Exception) {
+            closeOutputStream()
             result.error("io", error.message ?: "Backup file operation failed", null)
         }
     }

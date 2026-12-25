@@ -168,8 +168,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _exportBackup() async {
     try {
-      final export = await widget.backupService!.exportV2();
-      final saved = await _backupFiles.exportBackup(export.json);
+      final export = await widget.backupService!.exportArchive();
+      final saved = await _backupFiles.exportBackup(export.bytes);
       if (saved) {
         try {
           await widget.backupReminders?.recordBackupCreated(DateTime.now());
@@ -195,7 +195,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final contents = await _backupFiles.importBackup();
       if (!mounted || contents == null) return;
-      widget.backupService!.validateJson(contents);
+      widget.backupService!.validateArchive(contents);
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => GlassPanel(
@@ -233,7 +233,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      final result = await widget.backupService!.importJson(contents);
+      final result = await widget.backupService!.importArchive(contents);
       if (!mounted) return;
       _showBackupMessage(
         'Импортировано: ${result.wardrobeCount} вещей, '
