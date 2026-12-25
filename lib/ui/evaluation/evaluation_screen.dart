@@ -151,14 +151,16 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   }
 
   static String _verdict(StyleEvaluation evaluation) {
-    if (!evaluation.passes) {
-      return 'Не подходит';
-    }
     if (evaluation.violations.isEmpty) {
       return 'Подходит';
     }
-    return 'Есть замечания';
+    if (evaluation.score >= 60) {
+      return 'Есть замечания';
+    }
+    return 'Есть что улучшить';
   }
+
+  static String _formatDelta(int delta) => delta > 0 ? '+$delta' : '$delta';
 
   @override
   Widget build(BuildContext context) {
@@ -271,11 +273,39 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
                     _verdict(evaluation),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
-                  for (final message in evaluation.messages) ...[
+                  for (
+                    var index = 0;
+                    index < evaluation.contributions.length;
+                    index++
+                  ) ...[
                     const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      message,
-                      style: Theme.of(context).textTheme.bodyMedium,
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            evaluation.contributions[index].text,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        if (evaluation.contributions[index].delta != 0) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          Text(
+                            _formatDelta(
+                              evaluation.contributions[index].delta,
+                            ),
+                            key: Key('evaluation-impact-$index'),
+                            style: Theme.of(context).textTheme.labelMedium
+                                ?.copyWith(
+                                  color:
+                                      evaluation.contributions[index].delta < 0
+                                      ? AppColors.danger
+                                      : AppColors.successText,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ],

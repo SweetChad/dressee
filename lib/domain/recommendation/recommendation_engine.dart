@@ -165,18 +165,35 @@ class RecommendationEngine {
     final styleScore = rankScore.clamp(0, 100).toInt();
 
     final reasons = <String>[...evaluation.messages];
+    final contributions = <StyleContribution>[...evaluation.contributions];
     if (context.occasion != Occasion.everyday && occasionViolation == null) {
-      reasons.add(
-        'Подходит для повода «${occasionLabel(context.occasion)}».',
-      );
+      final reason = 'Подходит для повода «${occasionLabel(context.occasion)}».';
+      reasons.add(reason);
+      contributions.add(StyleContribution(text: reason, delta: 0));
     }
     switch (weights.verdictFor(key)) {
       case OutfitVerdict.like:
-        reasons.add('Вы отметили этот образ как подходящий.');
+        const reason = 'Вы отметили этот образ как подходящий.';
+        reasons.add(reason);
+        contributions.add(
+          StyleContribution(text: reason, delta: preferenceDelta),
+        );
       case OutfitVerdict.dislike:
-        reasons.add('Вы отметили этот образ как неподходящий.');
+        const reason = 'Вы отметили этот образ как неподходящий.';
+        reasons.add(reason);
+        contributions.add(
+          StyleContribution(text: reason, delta: preferenceDelta),
+        );
       case null:
-        break;
+        if (preferenceDelta != 0) {
+          final reason = preferenceDelta > 0
+              ? 'Похожие вещи вам нравились.'
+              : 'Похожие вещи вам не нравились.';
+          reasons.add(reason);
+          contributions.add(
+            StyleContribution(text: reason, delta: preferenceDelta),
+          );
+        }
     }
 
     return _Candidate(
@@ -185,6 +202,7 @@ class RecommendationEngine {
         outfitId: outfitId,
         styleScore: styleScore,
         reasons: reasons,
+        contributions: contributions,
         isNew: isNew,
       ),
       sortedItemIds: _sortedItemIds(itemIds),

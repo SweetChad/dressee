@@ -119,6 +119,43 @@ class _LookCardState extends State<LookCard> {
     }
   }
 
+  Widget _buildReason(ThemeData theme, {required String text, int? delta}) {
+    final hasDelta = delta != null && delta != 0;
+    final deltaColor = delta != null && delta < 0
+        ? AppColors.danger
+        : AppColors.successText;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          const Padding(
+            padding: EdgeInsets.only(top: AppSpacing.xs),
+            child: Icon(
+              Icons.circle,
+              size: AppSpacing.xs,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(text, style: theme.textTheme.bodyMedium),
+          ),
+          if (hasDelta) ...<Widget>[
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              delta > 0 ? '+$delta' : '$delta',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: deltaColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -198,7 +235,8 @@ class _LookCardState extends State<LookCard> {
                   ),
               ],
             ),
-            if (recommendation.reasons.isNotEmpty) ...<Widget>[
+            if (recommendation.contributions.isNotEmpty ||
+                recommendation.reasons.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(
                 'Причины',
@@ -208,27 +246,16 @@ class _LookCardState extends State<LookCard> {
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
-              for (final reason in recommendation.reasons)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      const Padding(
-                        padding: EdgeInsets.only(top: AppSpacing.xs),
-                        child: Icon(
-                          Icons.circle,
-                          size: AppSpacing.xs,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(reason, style: theme.textTheme.bodyMedium),
-                      ),
-                    ],
-                  ),
-                ),
+              if (recommendation.contributions.isNotEmpty)
+                for (final contribution in recommendation.contributions)
+                  _buildReason(
+                    theme,
+                    text: contribution.text,
+                    delta: contribution.delta,
+                  )
+              else
+                for (final reason in recommendation.reasons)
+                  _buildReason(theme, text: reason),
             ],
             if (hasActions) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
