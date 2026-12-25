@@ -90,6 +90,8 @@
 - [SPEC.md](SPEC.md) — требования и критерии готовности.
 - [PROGRESS.md](PROGRESS.md) — журнал выполненных задач.
 - [PLAN.md](PLAN.md) — план работ.
+- [docs/decisions.md](docs/decisions.md) — принятые решения (включая отказ от
+  модели распознавания категории в 1.3.x).
 - [docs/fixes-1.1.md](docs/fixes-1.1.md) — чек-лист правок fixes 1.1 (12/12
   закрыто).
 
