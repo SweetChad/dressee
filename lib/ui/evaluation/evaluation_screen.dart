@@ -5,6 +5,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/domain/utils/season_weather.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -122,7 +123,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
       await widget.outfits.save(
         Outfit(
           id: newEntityId('outfit'),
-          name: 'Мой образ',
+          name: context.l10n.myOutfitName,
           itemIds: [for (final item in _chosen) item.id],
           context: _context,
           createdAt: now,
@@ -132,15 +133,18 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         return;
       }
       setState(() => _saved = true);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Образ сохранён')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.outfitSaved)),
+      );
     } on Object catch (error) {
       if (!mounted) {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(storageErrorMessage(error, 'Не удалось сохранить образ')),
+          content: Text(
+            storageErrorMessage(error, context.l10n.errorSaveOutfit),
+          ),
         ),
       );
     } finally {
@@ -150,14 +154,14 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
     }
   }
 
-  static String _verdict(StyleEvaluation evaluation) {
+  String _verdict(StyleEvaluation evaluation) {
     if (evaluation.violations.isEmpty) {
-      return 'Подходит';
+      return context.l10n.verdictGood;
     }
     if (evaluation.score >= 60) {
-      return 'Есть замечания';
+      return context.l10n.verdictWarnings;
     }
-    return 'Есть что улучшить';
+    return context.l10n.verdictImprove;
   }
 
   static String _formatDelta(int delta) => delta > 0 ? '+$delta' : '$delta';
@@ -169,7 +173,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
         key: const Key('evaluation-screen'),
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          title: const Text('Оценка'),
+          title: Text(context.l10n.tabEvaluation),
           flexibleSpace: glassAppBarBackdrop(),
         ),
         body: Column(
@@ -198,8 +202,11 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
       );
     }
     if (_items.isEmpty) {
-      return const Center(
-        child: Text(key: Key('evaluation-empty'), 'В гардеробе пока нет вещей'),
+      return Center(
+        child: Text(
+          key: const Key('evaluation-empty'),
+          context.l10n.evaluationEmpty,
+        ),
       );
     }
     final evaluation = _evaluation;
@@ -211,7 +218,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
             child: Text(
               key: const Key('evaluation-hint'),
-              'Выберите вещи, чтобы оценивать образ',
+              context.l10n.evaluationSelectItems,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
@@ -250,7 +257,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
           child: ElevatedButton(
             key: const Key('evaluate-button'),
             onPressed: _selected.isEmpty ? null : _onEvaluate,
-            child: const Text('Оценить'),
+            child: Text(context.l10n.evaluate),
           ),
         ),
         if (evaluation != null) ...[
@@ -318,7 +325,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
             child: ElevatedButton(
               key: const Key('save-look-button'),
               onPressed: _saved || _saving ? null : _onSave,
-              child: const Text('Сохранить как образ'),
+              child: Text(context.l10n.saveAsOutfit),
             ),
           ),
         ],

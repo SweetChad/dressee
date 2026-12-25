@@ -1,3 +1,5 @@
+import 'package:dressee/l10n/l10n.dart';
+
 import 'share_payload.dart';
 import 'share_result.dart';
 import 'share_service.dart';
@@ -28,9 +30,9 @@ class PlatformShareService implements ShareService {
     try {
       final shared = await shareNative(payload);
       if (shared) {
-        return const ShareResult(
+        return ShareResult(
           status: ShareStatus.shared,
-          message: 'Образ отправлен',
+          message: appStrings.shareSent,
         );
       }
     } on Object catch (_) {
@@ -43,12 +45,14 @@ class PlatformShareService implements ShareService {
       final hasUrl = url != null && url.isNotEmpty;
       return ShareResult(
         status: ShareStatus.copied,
-        message: hasUrl ? 'Ссылка скопирована' : 'Текст скопирован',
+        message: hasUrl
+            ? appStrings.shareLinkCopied
+            : appStrings.shareTextCopied,
       );
     } on Object catch (_) {
-      return const ShareResult(
+      return ShareResult(
         status: ShareStatus.failed,
-        message: 'Не удалось поделиться',
+        message: appStrings.shareFailed,
       );
     }
   }

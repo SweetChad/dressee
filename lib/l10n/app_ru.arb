@@ -1,0 +1,681 @@
+{
+  "@@locale": "ru",
+  "appTitle": "dressee",
+  "tabWardrobe": "Гардероб",
+  "tabWardrobePlaceholder": "Здесь появятся ваши вещи.",
+  "tabLooks": "Образы",
+  "tabLooksPlaceholder": "Здесь появятся готовые образы.",
+  "tabEvaluation": "Оценка",
+  "tabEvaluationPlaceholder": "Здесь вы оцените свой образ.",
+  "tabProfile": "Профиль",
+  "tabProfilePlaceholder": "Здесь будут настройки и избранное.",
+  "actionAdd": "Добавить",
+  "menuAddItem": "Добавить вещь",
+  "menuRefreshLooks": "Обновить образы",
+  "menuEvaluateLook": "Оценить образ",
+  "menuBackup": "Резервная копия",
+  "storageUnavailableLog": "Локальное хранилище недоступно: данные не сохраняются",
+  "dataRestoredFromBackup": "Данные восстановлены из копии",
+  "dataFromNewerVersion": "Данные созданы более новой версией приложения. Обновите приложение.",
+  "storageNotSavedTitle": "Данные не сохраняются",
+  "storageNotSavedBody": "Не удалось открыть локальное хранилище. Изменения пропадут после закрытия приложения.",
+  "quickActions": "Быстрые действия",
+  "closeMenu": "Закрыть меню",
+  "backupReminderTitle": "Сделайте резервную копию",
+  "remindLater": "Напомнить позже",
+  "hide": "Скрыть",
+  "contextSeason": "Сезон",
+  "contextWeather": "Погода",
+  "contextTime": "Время",
+  "contextOccasion": "Повод",
+  "outfitSelection": "Подбор образа",
+  "collapseOutfitSelection": "Свернуть подбор образа",
+  "expandOutfitSelection": "Развернуть подбор образа",
+  "apply": "Применить",
+  "cancel": "Отмена",
+  "save": "Сохранить",
+  "delete": "Удалить",
+  "edit": "Редактировать",
+  "close": "Закрыть",
+  "retry": "Повторить",
+  "tryAgain": "Попробуйте ещё раз.",
+  "reset": "Сбросить",
+  "show": "Показать",
+  "itemCategoryTop": "Верх",
+  "itemCategoryBottom": "Низ",
+  "itemCategoryDress": "Платье",
+  "itemCategoryOuterwear": "Верхняя одежда",
+  "itemCategoryShoes": "Обувь",
+  "itemCategoryAccessory": "Аксессуар",
+  "itemCategoryBag": "Сумка",
+  "itemCategoryHeadwear": "Головной убор",
+  "itemCategoryOther": "Другое",
+  "patternSolid": "Однотонный",
+  "patternStriped": "Полоска",
+  "patternCheckered": "Клетка",
+  "patternFloral": "Цветочный",
+  "patternGraphic": "Графика",
+  "patternOther": "Другой",
+  "seasonWinter": "Зима",
+  "seasonSpring": "Весна",
+  "seasonSummer": "Лето",
+  "seasonAutumn": "Осень",
+  "weatherSunny": "Солнечно",
+  "weatherCloudy": "Облачно",
+  "weatherRain": "Дождь",
+  "weatherSnow": "Снег",
+  "weatherHot": "Жарко",
+  "weatherCold": "Холодно",
+  "dayPartMorning": "Утро",
+  "dayPartDay": "День",
+  "dayPartEvening": "Вечер",
+  "dayPartNight": "Ночь",
+  "occasionEveryday": "Повседневный",
+  "occasionWork": "Работа",
+  "occasionDate": "Свидание",
+  "occasionSport": "Спорт",
+  "occasionEvening": "Вечерний выход",
+  "occasionTravel": "Поездка",
+  "formalitySport": "Спортивный",
+  "formalityCasual": "Повседневный",
+  "formalitySmartCasual": "Смарт-кэжуал",
+  "formalityBusiness": "Деловой",
+  "formalityFormal": "Торжественный",
+  "colorWhite": "Белый",
+  "colorLightGray": "Светло-серый",
+  "colorGray": "Серый",
+  "colorDarkGray": "Тёмно-серый",
+  "colorBlack": "Чёрный",
+  "colorRed": "Красный",
+  "colorBurgundy": "Бордовый",
+  "colorOrange": "Оранжевый",
+  "colorYellow": "Жёлтый",
+  "colorGreen": "Зелёный",
+  "colorTurquoise": "Бирюзовый",
+  "colorLightBlue": "Голубой",
+  "colorBlue": "Синий",
+  "colorDarkBlue": "Тёмно-синий",
+  "colorPurple": "Фиолетовый",
+  "colorPink": "Розовый",
+  "colorBrown": "Коричневый",
+  "colorBeige": "Бежевый",
+  "colorOptionLabel": "{name} · {hex}",
+  "@colorOptionLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "hex": {
+        "type": "String"
+      }
+    }
+  },
+  "wardrobeSortTooltip": "Сортировка",
+  "sortNewest": "Сначала новые",
+  "sortByName": "По названию",
+  "batchAddTooltip": "Быстрое добавление",
+  "addOutfitByPhotoTooltip": "Добавить образ по фото",
+  "addItemTooltip": "Добавить вещь",
+  "searchHint": "Поиск по названию",
+  "clearSearchTooltip": "Очистить поиск",
+  "filtersSelected": "Фильтры: выбраны",
+  "filters": "Фильтры",
+  "openItemSemantics": "Открыть вещь: {name}",
+  "@openItemSemantics": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "photoSemantics": "Фото: {name}",
+  "@photoSemantics": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wardrobeEmptyTitle": "Гардероб пока пуст",
+  "wardrobeEmptyBody": "Добавьте первую вещь по фото, и приложение начнёт подбирать образы.",
+  "addItemButton": "Добавить вещь",
+  "nothingFound": "Ничего не найдено",
+  "nothingFoundBody": "Измените запрос или сбросьте фильтры.",
+  "errorLoadWardrobe": "Не удалось загрузить гардероб",
+  "errorSaveItems": "Не удалось сохранить вещи",
+  "errorSaveItem": "Не удалось сохранить вещь",
+  "errorDeleteItem": "Не удалось удалить вещь",
+  "errorRecognizeOutfit": "Не удалось распознать образ",
+  "errorSavePhoto": "Не удалось сохранить фото",
+  "deleteItemTitle": "Удалить вещь?",
+  "deleteItemBody": "«{name}» будет удалена из гардероба.",
+  "@deleteItemBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "itemFallbackName": "Вещь {number}",
+  "@itemFallbackName": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "itemsAdded": "{count, plural, one{Добавлена {count} вещь} few{Добавлено {count} вещи} many{Добавлено {count} вещей} other{Добавлено {count} вещи}}",
+  "@itemsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "errorDetectColor": "Не удалось определить цвет",
+  "errorNameRequired": "Укажите название",
+  "errorCategoryRequired": "Выберите категорию",
+  "errorColorFormat": "Формат: #RRGGBB",
+  "errorPhotoRequired": "Добавьте фото",
+  "editItemTitle": "Редактировать вещь",
+  "newItemTitle": "Новая вещь",
+  "itemPhotoSemantics": "Фото вещи",
+  "detectingColor": "Определяем цвет…",
+  "detectColor": "Определить цвет",
+  "takePhotoTooltip": "Сделать фото",
+  "photoSavedFillManually": "Фото сохранено — заполните поля вручную.",
+  "fieldName": "Название",
+  "nameHintExample": "Например, белая рубашка",
+  "fieldCategory": "Категория",
+  "chooseCategoryHint": "Выберите категорию",
+  "fieldColors": "Цвета",
+  "colorsHint": "#RRGGBB или #RRGGBB, #RRGGBB",
+  "colorCandidatePrompt": "Цвета с фото — выберите основной",
+  "fieldPattern": "Узор",
+  "fieldFormality": "Формальность",
+  "seasonsLabel": "Сезоны",
+  "fieldTags": "Теги",
+  "tagsHint": "через запятую",
+  "colorManualHint": "Цвет определится по фото, а категорию, название и остальные поля выберите и заполните сами.",
+  "errorOpenPhoto": "Не удалось открыть фото",
+  "errorAtLeastOnePhoto": "Добавьте хотя бы одно фото",
+  "errorNameEachItem": "Укажите название у каждой вещи",
+  "errorCategoryEachItem": "Выберите категорию у каждой вещи",
+  "batchAddTitle": "Быстрое добавление",
+  "batchAddDescription": "Выберите несколько фото — цвета определятся по фото, а категорию и название укажите сами.",
+  "choosePhotos": "Выбрать фото",
+  "removeTooltip": "Убрать",
+  "hideColorPattern": "Скрыть цвет и узор",
+  "colorPattern": "Цвет и узор",
+  "filterColor": "Цвет",
+  "myOutfitName": "Мой образ",
+  "outfitSaved": "Образ сохранён",
+  "errorSaveOutfit": "Не удалось сохранить образ",
+  "verdictGood": "Подходит",
+  "verdictWarnings": "Есть замечания",
+  "verdictImprove": "Есть что улучшить",
+  "evaluationEmpty": "В гардеробе пока нет вещей",
+  "evaluationSelectItems": "Выберите вещи, чтобы оценивать образ",
+  "evaluate": "Оценить",
+  "saveAsOutfit": "Сохранить как образ",
+  "errorSelectAtLeastOneItem": "Выберите хотя бы одну вещь",
+  "newOutfitTitle": "Новый образ",
+  "outfitPhotoSemantics": "Фото образа",
+  "addPhoto": "Добавить фото",
+  "changePhoto": "Сменить фото",
+  "outfitNameHint": "Например, образ для офиса",
+  "itemsFromWardrobe": "Вещи из гардероба",
+  "wardrobeEmptyForOutfit": "В гардеробе пока нет вещей.",
+  "outfitManualHint": "Выберите вещи вручную — распознавание не обязательно. Фото и название помогут узнать образ позже.",
+  "savedOutfit": "Сохранённый образ",
+  "styleScoreLabel": "Оценка стиля: {score}",
+  "@styleScoreLabel": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "reasons": "Причины",
+  "like": "Нравится",
+  "dislike": "Не нравится",
+  "addToFavorites": "В избранное",
+  "addToHistory": "В историю",
+  "share": "Поделиться",
+  "selectionContext": "Контекст подбора",
+  "errorLoadItems": "Не удалось загрузить вещи",
+  "errorAddItemsFirst": "Сначала добавьте вещи в гардероб",
+  "addedToFavorites": "Добавлено в избранное",
+  "errorAddToFavorites": "Не удалось добавить в избранное",
+  "addedToHistory": "Добавлено в историю",
+  "errorAddToHistory": "Не удалось добавить в историю",
+  "shareFailed": "Не удалось поделиться",
+  "errorSaveFeedback": "Не удалось сохранить оценку",
+  "feedbackLiked": "Учтём: образ нравится",
+  "feedbackDisliked": "Учтём: образ не нравится",
+  "addOutfitTooltip": "Добавить образ",
+  "refreshLooksTooltip": "Обновить образы",
+  "looksEmptyTitle": "Пока нет образов",
+  "looksEmptyBody": "Добавьте вещи в гардероб и обновите рекомендации.",
+  "errorGenerateLooks": "Не удалось подобрать образы",
+  "pickedAutomatically": "Подобран автоматически",
+  "inFavorites": "В избранном",
+  "outfitPhotoWithName": "Фото образа: {name}",
+  "@outfitPhotoWithName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createdAt": "Создан: {date}",
+  "@createdAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "shownAt": "Показан: {date}",
+  "@shownAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lastShownAt": "Последний показ: {date}",
+  "@lastShownAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitItemsTitle": "Вещи в образе",
+  "errorRemoveFavorite": "Не удалось удалить из избранного",
+  "errorClearHistory": "Не удалось очистить историю",
+  "errorSaveFile": "Не удалось сохранить файл",
+  "backupSaved": "Резервная копия сохранена",
+  "backupSavedWithoutPhotos": "Резервная копия сохранена без {count} фото",
+  "@backupSavedWithoutPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "errorCreateBackup": "Не удалось создать резервную копию",
+  "replaceDataTitle": "Заменить локальные данные?",
+  "replaceDataBody": "Импорт заменит гардероб, образы, избранное, историю и оценки. Текущие данные будут перезаписаны.",
+  "replace": "Заменить",
+  "importedSummary": "Импортировано: {wardrobeCount, plural, one{{wardrobeCount} вещь} few{{wardrobeCount} вещи} many{{wardrobeCount} вещей} other{{wardrobeCount} вещи}}, {outfitCount, plural, one{{outfitCount} образ} few{{outfitCount} образа} many{{outfitCount} образов} other{{outfitCount} образа}}",
+  "@importedSummary": {
+    "placeholders": {
+      "wardrobeCount": {
+        "type": "int"
+      },
+      "outfitCount": {
+        "type": "int"
+      }
+    }
+  },
+  "errorImportBackup": "Не удалось импортировать резервную копию",
+  "backupTooltip": "Резервная копия",
+  "saveBackup": "Сохранить резервную копию",
+  "restoreFromFile": "Восстановить из файла",
+  "tabFavorites": "Избранное",
+  "tabHistory": "История",
+  "favoritesEmptyTitle": "Образов пока нет",
+  "favoritesEmptyBody": "Сохраните готовый образ, чтобы вернуться к нему позже.",
+  "favoritesTabEmptyTitle": "В избранном пока пусто",
+  "favoritesTabEmptyBody": "Добавляйте образы в избранное, чтобы вернуться к ним позже.",
+  "clearHistory": "Очистить историю",
+  "historyEmptyTitle": "История пока пуста",
+  "historyEmptyBody": "Показанные образы появятся здесь с датой показа.",
+  "removeFromFavoritesTooltip": "Убрать из избранного",
+  "itemsCountLabel": "Вещей: {count}",
+  "@itemsCountLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "errorLoadProfile": "Не удалось загрузить профиль",
+  "seasonWinterGenitive": "зимы",
+  "seasonSpringGenitive": "весны",
+  "seasonSummerGenitive": "лета",
+  "seasonAutumnGenitive": "осени",
+  "weatherSunnyLower": "солнечно",
+  "weatherCloudyLower": "облачно",
+  "weatherRainLower": "дождь",
+  "weatherSnowLower": "снег",
+  "weatherHotLower": "жарко",
+  "weatherColdLower": "холодно",
+  "formalitySportLower": "спортивный",
+  "formalityCasualLower": "повседневный",
+  "formalitySmartCasualLower": "смарт-кэжуал",
+  "formalityBusinessLower": "деловой",
+  "formalityFormalLower": "формальный",
+  "ruleMissingTopBottom": "верх и низ или платье",
+  "ruleMissingShoes": "обувь",
+  "ruleMissingJoin": " и ",
+  "ruleHotOuterwear": "Жарко для верхней одежды.",
+  "ruleIncomplete": "Образ неполный: не хватает {missing}.",
+  "@ruleIncomplete": {
+    "placeholders": {
+      "missing": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleFormalityMix": "Слишком разный уровень формальности: от «{low}» до «{high}».",
+  "@ruleFormalityMix": {
+    "placeholders": {
+      "low": {
+        "type": "String"
+      },
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "rulePatternTooMany": "Слишком много узоров ({count}). Оставьте не больше одного узорчатого элемента.",
+  "@rulePatternTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleColorTooMany": "Слишком много акцентных цветов ({count}). Используйте не больше двух цветов, кроме нейтральных.",
+  "@ruleColorTooMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ruleSeasonMismatch": "«{name}» не подходит для {season}",
+  "@ruleSeasonMismatch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleWeatherNeedsOuterwear": "Для погоды «{weather}» нужна верхняя одежда.",
+  "@ruleWeatherNeedsOuterwear": {
+    "placeholders": {
+      "weather": {
+        "type": "String"
+      }
+    }
+  },
+  "ruleOccasionMismatch": "Не подходит для повода «{occasion}»: {details}.",
+  "@ruleOccasionMismatch": {
+    "placeholders": {
+      "occasion": {
+        "type": "String"
+      },
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonOccasionFit": "Подходит для повода «{occasion}».",
+  "@reasonOccasionFit": {
+    "placeholders": {
+      "occasion": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonLikedOutfit": "Вы отметили этот образ как подходящий.",
+  "reasonDislikedOutfit": "Вы отметили этот образ как неподходящий.",
+  "reasonSimilarLiked": "Похожие вещи вам нравились.",
+  "reasonSimilarDisliked": "Похожие вещи вам не нравились.",
+  "shareOutfitIntro": "Образ «{name}» из dressee.",
+  "@shareOutfitIntro": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareSummary": "Сезон: {season}, погода: {weather}, время: {dayPart}.",
+  "@shareSummary": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      },
+      "weather": {
+        "type": "String"
+      },
+      "dayPart": {
+        "type": "String"
+      }
+    }
+  },
+  "shareLinkLabel": "Ссылка:",
+  "shareTitle": "Образ: {name}",
+  "@shareTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shareSent": "Образ отправлен",
+  "shareLinkCopied": "Ссылка скопирована",
+  "shareTextCopied": "Текст скопирован",
+  "backupNewerVersion": "Данные созданы более новой версией приложения",
+  "backupArchiveCorrupt": "Архив повреждён",
+  "backupNotDressee": "Это не резервная копия dressee",
+  "backupVersionUnsupported": "Версия резервной копии не поддерживается",
+  "backupPhotosFieldCorrupt": "Поле \"photos\" повреждено",
+  "backupPhotoCorrupt": "Фото в резервной копии повреждено",
+  "backupMissingPhotoFile": "В архиве отсутствует файл фото",
+  "backupManifestCorrupt": "Манифест архива повреждён",
+  "backupExpectedJsonObject": "Ожидался объект JSON",
+  "backupHistoryRecordCorrupt": "Запись истории повреждена",
+  "backupPhotoLinkCorrupt": "Ссылка на фото повреждена",
+  "backupPhotoMissingInArchive": "Фото отсутствует в архиве",
+  "backupLocalDataCorrupt": "Локальные данные повреждены",
+  "backupLocalRecordCorrupt": "Локальная запись повреждена",
+  "backupLocalLibraryCorrupt": "Локальная библиотека повреждена",
+  "backupFavoritesCorrupt": "Избранное повреждено",
+  "backupHistoryCorrupt": "История повреждена",
+  "backupHistoryDateCorrupt": "Дата истории повреждена",
+  "fileImportSnapshotMissing": "Снимок импорта не найден",
+  "fileImportSnapshotCorrupt": "Снимок импорта повреждён",
+  "migrationExpectedList": "Ожидался список",
+  "migrationExpectedObject": "Ожидался объект",
+  "migrationLibraryCorrupt": "Библиотека повреждена",
+  "storageQuotaError": "Недостаточно места в браузере. Удалите лишние фото и сделайте резервную копию.",
+  "storageUnavailableError": "Хранилище браузера недоступно. Проверьте настройки приватности.",
+  "storagePlatformUnsupported": "Платформа не поддерживает постоянное локальное хранилище",
+  "zipEncryptedUnsupported": "Зашифрованные файлы не поддерживаются",
+  "zipCompressionUnsupported": "Сжатие в архиве не поддерживается",
+  "photoFormatInvalid": "Неверный формат фото",
+  "backupCorruptWithError": "Резервная копия повреждена: {error}",
+  "@backupCorruptWithError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFieldCorrupt": "Поле \"{key}\" повреждено",
+  "@backupFieldCorrupt": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRecordCorrupt": "Запись в \"{key}\" повреждена",
+  "@backupRecordCorrupt": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "storageReadOnlyError": "Данные в хранилище ({key}) не читаются. Репозиторий переведён в режим «только чтение»: сохранение и удаление отключены, файл не изменяется.",
+  "@storageReadOnlyError": {
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
+  },
+  "nounTop": "топ",
+  "nounTrousers": "брюки",
+  "nounDress": "платье",
+  "nounJacket": "куртка",
+  "nounShoes": "обувь",
+  "nounAccessory": "аксессуар",
+  "nounBag": "сумка",
+  "nounHeadwear": "головной убор",
+  "nounThing": "вещь",
+  "nounTshirt": "футболка",
+  "nounShirt": "рубашка",
+  "nounBlouse": "блузка",
+  "nounSweater": "свитер",
+  "nounHoodie": "худи",
+  "nounJeans": "джинсы",
+  "nounShorts": "шорты",
+  "nounSkirt": "юбка",
+  "nounSneakers": "кроссовки",
+  "nounBoots": "ботинки",
+  "nounHighBoots": "сапоги",
+  "nounHeels": "туфли",
+  "nounSandals": "сандалии",
+  "nounCoat": "пальто",
+  "nounBlazer": "пиджак",
+  "nounPuffer": "пуховик",
+  "nounTrench": "плащ",
+  "nounBackpack": "рюкзак",
+  "nounBeanie": "шапка",
+  "nounCap": "кепка",
+  "nounGlasses": "очки",
+  "nounBelt": "ремень",
+  "nounScarf": "шарф",
+  "colorWordWhite": "{gender, select, masculine{Белый} feminine{Белая} neuter{Белое} pluralForm{Белые} other{Белые}}",
+  "@colorWordWhite": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordBlack": "{gender, select, masculine{Чёрный} feminine{Чёрная} neuter{Чёрное} pluralForm{Чёрные} other{Чёрные}}",
+  "@colorWordBlack": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordGray": "{gender, select, masculine{Серый} feminine{Серая} neuter{Серое} pluralForm{Серые} other{Серые}}",
+  "@colorWordGray": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordRed": "{gender, select, masculine{Красный} feminine{Красная} neuter{Красное} pluralForm{Красные} other{Красные}}",
+  "@colorWordRed": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordBurgundy": "{gender, select, masculine{Бордовый} feminine{Бордовая} neuter{Бордовое} pluralForm{Бордовые} other{Бордовые}}",
+  "@colorWordBurgundy": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordOrange": "{gender, select, masculine{Оранжевый} feminine{Оранжевая} neuter{Оранжевое} pluralForm{Оранжевые} other{Оранжевые}}",
+  "@colorWordOrange": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordYellow": "{gender, select, masculine{Жёлтый} feminine{Жёлтая} neuter{Жёлтое} pluralForm{Жёлтые} other{Жёлтые}}",
+  "@colorWordYellow": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordGreen": "{gender, select, masculine{Зелёный} feminine{Зелёная} neuter{Зелёное} pluralForm{Зелёные} other{Зелёные}}",
+  "@colorWordGreen": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordLightBlue": "{gender, select, masculine{Голубой} feminine{Голубая} neuter{Голубое} pluralForm{Голубые} other{Голубые}}",
+  "@colorWordLightBlue": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordBlue": "{gender, select, masculine{Синий} feminine{Синяя} neuter{Синее} pluralForm{Синие} other{Синие}}",
+  "@colorWordBlue": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordPurple": "{gender, select, masculine{Фиолетовый} feminine{Фиолетовая} neuter{Фиолетовое} pluralForm{Фиолетовые} other{Фиолетовые}}",
+  "@colorWordPurple": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordPink": "{gender, select, masculine{Розовый} feminine{Розовая} neuter{Розовое} pluralForm{Розовые} other{Розовые}}",
+  "@colorWordPink": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordBrown": "{gender, select, masculine{Коричневый} feminine{Коричневая} neuter{Коричневое} pluralForm{Коричневые} other{Коричневые}}",
+  "@colorWordBrown": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  },
+  "colorWordBeige": "{gender, select, masculine{Бежевый} feminine{Бежевая} neuter{Бежевое} pluralForm{Бежевые} other{Бежевые}}",
+  "@colorWordBeige": {
+    "placeholders": {
+      "gender": {
+        "type": "String"
+      }
+    }
+  }
+}

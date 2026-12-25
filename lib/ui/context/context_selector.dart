@@ -1,3 +1,4 @@
+import 'package:dressee/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:dressee/domain/models/models.dart';
@@ -33,12 +34,13 @@ class ContextSelector extends StatefulWidget {
 }
 
 class _ContextSelectorState extends State<ContextSelector> {
-  static const _sections = <({IconData icon, String title})>[
-    (icon: Icons.wb_sunny_outlined, title: 'Сезон'),
-    (icon: Icons.cloud_outlined, title: 'Погода'),
-    (icon: Icons.schedule, title: 'Время'),
-    (icon: Icons.track_changes, title: 'Повод'),
-  ];
+  static final _sections =
+      <({IconData icon, String title})>[
+        (icon: Icons.wb_sunny_outlined, title: appStrings.contextSeason),
+        (icon: Icons.cloud_outlined, title: appStrings.contextWeather),
+        (icon: Icons.schedule, title: appStrings.contextTime),
+        (icon: Icons.track_changes, title: appStrings.contextOccasion),
+      ];
 
   late OutfitContext _context;
   final List<GlobalKey> _sectionKeys = List<GlobalKey>.generate(
@@ -106,7 +108,7 @@ class _ContextSelectorState extends State<ContextSelector> {
             children: [
               Expanded(
                 child: Text(
-                  'Подбор образа',
+                  context.l10n.outfitSelection,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: AppColors.textPrimary,
                     fontWeight: FontWeight.w600,
@@ -118,8 +120,8 @@ class _ContextSelectorState extends State<ContextSelector> {
                   key: const Key('context-expand'),
                   onPressed: widget.onToggleExpanded,
                   tooltip: widget.isExpanded
-                      ? 'Свернуть подбор образа'
-                      : 'Развернуть подбор образа',
+                      ? context.l10n.collapseOutfitSelection
+                      : context.l10n.expandOutfitSelection,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
                     width: 20,
@@ -205,7 +207,7 @@ class _ContextSelectorState extends State<ContextSelector> {
               child: ElevatedButton(
                 key: const Key('context-confirm'),
                 onPressed: () => widget.onConfirmed?.call(_context),
-                child: const Text('Применить'),
+                child: Text(context.l10n.apply),
               ),
             ),
           ),
@@ -335,16 +337,4 @@ class _ContextSelectorState extends State<ContextSelector> {
     );
   }
 
-  static String seasonLabel(Season season) {
-    switch (season) {
-      case Season.winter:
-        return 'Зима';
-      case Season.spring:
-        return 'Весна';
-      case Season.summer:
-        return 'Лето';
-      case Season.autumn:
-        return 'Осень';
-    }
-  }
 }

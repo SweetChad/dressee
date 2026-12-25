@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -227,7 +228,7 @@ class _LowerMenuState extends State<LowerMenu>
           child: Semantics(
             container: true,
             explicitChildNodes: true,
-            label: 'Быстрые действия',
+            label: context.l10n.quickActions,
             child: GlassPanel(
               key: const Key('lower-menu-panel'),
               padding: const EdgeInsets.all(AppSpacing.sm),
@@ -356,8 +357,8 @@ class _LowerMenuState extends State<LowerMenu>
                           heroTag: null,
                           focusNode: _fabFocusNode,
                           tooltip: widget.open
-                              ? 'Закрыть меню'
-                              : 'Быстрые действия',
+                              ? context.l10n.closeMenu
+                              : context.l10n.quickActions,
                           onPressed: widget.open
                               ? widget.onClose
                               : widget.onOpen,

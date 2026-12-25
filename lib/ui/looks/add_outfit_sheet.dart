@@ -1,6 +1,7 @@
 import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -63,7 +64,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
       if (!mounted) {
         return;
       }
-      setState(() => _photoError = 'Не удалось сохранить фото');
+      setState(() => _photoError = context.l10n.errorSavePhoto);
       return;
     }
     if (!mounted) {
@@ -88,10 +89,10 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
 
   void _save() {
     final name = _nameController.text.trim();
-    final nameError = name.isEmpty ? 'Укажите название' : null;
-    final photoError = _photoPath == null ? 'Добавьте фото' : null;
+    final nameError = name.isEmpty ? context.l10n.errorNameRequired : null;
+    final photoError = _photoPath == null ? context.l10n.errorPhotoRequired : null;
     final itemsError = _selectedItemIds.isEmpty
-        ? 'Выберите хотя бы одну вещь'
+        ? context.l10n.errorSelectAtLeastOneItem
         : null;
 
     if (nameError != null || photoError != null || itemsError != null) {
@@ -148,7 +149,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text(
-                        'Новый образ',
+                        context.l10n.newOutfitTitle,
                         style: theme.textTheme.headlineSmall,
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -162,7 +163,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                             child: PhotoPreview(
                               key: const Key('add-outfit-photo-preview'),
                               path: _photoPath!,
-                              semanticLabel: 'Фото образа',
+                              semanticLabel: context.l10n.outfitPhotoSemantics,
                             ),
                           ),
                         ),
@@ -174,8 +175,8 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                         icon: const Icon(Icons.photo_camera_outlined),
                         label: Text(
                             _photoPath == null
-                                ? 'Добавить фото'
-                                : 'Сменить фото',
+                                ? context.l10n.addPhoto
+                                : context.l10n.changePhoto,
                         ),
                       ),
                       if (_photoError != null) ...<Widget>[
@@ -195,20 +196,20 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                         controller: _nameController,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'Название',
-                          hintText: 'Например, образ для офиса',
+                          labelText: context.l10n.fieldName,
+                          hintText: context.l10n.outfitNameHint,
                           errorText: _nameError,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                         Text(
-                          'Вещи из гардероба',
+                          context.l10n.itemsFromWardrobe,
                           style: theme.textTheme.labelLarge,
                         ),
                       const SizedBox(height: AppSpacing.sm),
                       if (widget.items.isEmpty)
                         Text(
-                          'В гардеробе пока нет вещей.',
+                          context.l10n.wardrobeEmptyForOutfit,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.textMuted,
                           ),
@@ -239,8 +240,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                       ],
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Выберите вещи вручную — распознавание не обязательно. '
-                        'Фото и название помогут узнать образ позже.',
+                        context.l10n.outfitManualHint,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColors.textMuted,
                         ),
@@ -262,7 +262,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                       child: OutlinedButton(
                         key: const Key('add-outfit-cancel'),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Отмена'),
+                        child: Text(context.l10n.cancel),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -270,7 +270,7 @@ class _AddOutfitSheetState extends State<AddOutfitSheet> {
                       child: ElevatedButton(
                         key: const Key('add-outfit-save'),
                         onPressed: _save,
-                        child: const Text('Сохранить'),
+                        child: Text(context.l10n.save),
                       ),
                     ),
                   ],

@@ -1,5 +1,6 @@
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/common/labels.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -64,7 +65,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                           IconButton(
                             key: const Key('wardrobe-details-close'),
                             onPressed: () => Navigator.of(context).pop(),
-                            tooltip: 'Закрыть',
+                            tooltip: context.l10n.close,
                             icon: const Icon(Icons.close),
                           ),
                         ],
@@ -92,13 +93,14 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                               : PhotoPreview(
                                   key: Key('wardrobe-detail-photo-${item.id}'),
                                   path: item.photoPath!,
-                                  semanticLabel: 'Фото: ${item.name}',
+                                  semanticLabel:
+                                      context.l10n.photoSemantics(item.name),
                                 ),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       _DetailSection(
-                        label: 'Категория',
+                        label: context.l10n.fieldCategory,
                         child: Text(
                           itemCategoryLabel(item.category),
                           style: theme.textTheme.bodyLarge,
@@ -106,7 +108,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _DetailSection(
-                        label: 'Узор',
+                        label: context.l10n.fieldPattern,
                         child: Text(
                           patternLabel(item.pattern),
                           style: theme.textTheme.bodyLarge,
@@ -114,7 +116,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _DetailSection(
-                        label: 'Формальность',
+                        label: context.l10n.fieldFormality,
                         child: Text(
                           formalityLabel(item.formality),
                           style: theme.textTheme.bodyLarge,
@@ -123,7 +125,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       if (seasons.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.md),
                         _DetailSection(
-                          label: 'Сезоны',
+                          label: context.l10n.seasonsLabel,
                           child: Wrap(
                             spacing: AppSpacing.sm,
                             runSpacing: AppSpacing.sm,
@@ -137,7 +139,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       if (colors.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.md),
                         _DetailSection(
-                          label: 'Цвета',
+                          label: context.l10n.fieldColors,
                           child: Wrap(
                             spacing: AppSpacing.sm,
                             runSpacing: AppSpacing.sm,
@@ -151,7 +153,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       if (tags.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.md),
                         _DetailSection(
-                          label: 'Теги',
+                          label: context.l10n.fieldTags,
                           child: Wrap(
                             spacing: AppSpacing.sm,
                             runSpacing: AppSpacing.sm,
@@ -180,7 +182,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                       onPressed: () =>
                           Navigator.of(context).pop(WardrobeItemAction.edit),
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Редактировать'),
+                      label: Text(context.l10n.edit),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     OutlinedButton.icon(
@@ -191,7 +193,7 @@ class WardrobeItemDetailsSheet extends StatelessWidget {
                         foregroundColor: AppColors.danger,
                       ),
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Удалить'),
+                      label: Text(context.l10n.delete),
                     ),
                   ],
                 ),

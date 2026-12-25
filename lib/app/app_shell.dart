@@ -1,3 +1,4 @@
+import 'package:dressee/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DresseeShell extends StatefulWidget {
@@ -10,60 +11,60 @@ class DresseeShell extends StatefulWidget {
 class _DresseeShellState extends State<DresseeShell> {
   int _selectedIndex = 0;
 
-  static const _pages = <Widget>[
-    _PlaceholderPage(
-      key: Key('wardrobe-page'),
-      title: 'Гардероб',
-      description: 'Здесь появятся ваши вещи.',
-    ),
-    _PlaceholderPage(
-      key: Key('looks-page'),
-      title: 'Образы',
-      description: 'Здесь появятся готовые образы.',
-    ),
-    _PlaceholderPage(
-      key: Key('evaluation-page'),
-      title: 'Оценка',
-      description: 'Здесь вы оцените свой образ.',
-    ),
-    _PlaceholderPage(
-      key: Key('profile-page'),
-      title: 'Профиль',
-      description: 'Здесь будут настройки и избранное.',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final pages = <Widget>[
+      _PlaceholderPage(
+        key: const Key('wardrobe-page'),
+        title: l10n.tabWardrobe,
+        description: l10n.tabWardrobePlaceholder,
+      ),
+      _PlaceholderPage(
+        key: const Key('looks-page'),
+        title: l10n.tabLooks,
+        description: l10n.tabLooksPlaceholder,
+      ),
+      _PlaceholderPage(
+        key: const Key('evaluation-page'),
+        title: l10n.tabEvaluation,
+        description: l10n.tabEvaluationPlaceholder,
+      ),
+      _PlaceholderPage(
+        key: const Key('profile-page'),
+        title: l10n.tabProfile,
+        description: l10n.tabProfilePlaceholder,
+      ),
+    ];
     return Scaffold(
       body: SafeArea(
-        child: IndexedStack(index: _selectedIndex, children: _pages),
+        child: IndexedStack(index: _selectedIndex, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) {
           setState(() => _selectedIndex = index);
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.checkroom_outlined),
-            selectedIcon: Icon(Icons.checkroom),
-            label: 'Гардероб',
+            icon: const Icon(Icons.checkroom_outlined),
+            selectedIcon: const Icon(Icons.checkroom),
+            label: l10n.tabWardrobe,
           ),
           NavigationDestination(
-            icon: Icon(Icons.auto_awesome_outlined),
-            selectedIcon: Icon(Icons.auto_awesome),
-            label: 'Образы',
+            icon: const Icon(Icons.auto_awesome_outlined),
+            selectedIcon: const Icon(Icons.auto_awesome),
+            label: l10n.tabLooks,
           ),
           NavigationDestination(
-            icon: Icon(Icons.grade_outlined),
-            selectedIcon: Icon(Icons.grade),
-            label: 'Оценка',
+            icon: const Icon(Icons.grade_outlined),
+            selectedIcon: const Icon(Icons.grade),
+            label: l10n.tabEvaluation,
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Профиль',
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: l10n.tabProfile,
           ),
         ],
       ),

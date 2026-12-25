@@ -5,6 +5,7 @@ import 'package:dressee/data/local/local_storage.dart';
 import 'package:dressee/data/preferences/backup_reminder_repository.dart';
 import 'package:dressee/data/repositories/outfit_repository.dart';
 import 'package:dressee/data/repositories/wardrobe_repository.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/ui/common/labels.dart';
@@ -138,7 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on Object catch (error) {
       if (mounted) {
         _showBackupMessage(
-          storageErrorMessage(error, 'Не удалось удалить из избранного'),
+          storageErrorMessage(error, context.l10n.errorRemoveFavorite),
         );
       }
       return;
@@ -155,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } on Object catch (error) {
       if (mounted) {
         _showBackupMessage(
-          storageErrorMessage(error, 'Не удалось очистить историю'),
+          storageErrorMessage(error, context.l10n.errorClearHistory),
         );
       }
       return;
@@ -181,13 +182,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
       final skipped = export.skippedPhotos.length;
       _showBackupMessage(switch ((saved, skipped)) {
-        (false, _) => 'Не удалось сохранить файл',
-        (true, 0) => 'Резервная копия сохранена',
-        (true, 1) => 'Резервная копия сохранена без 1 фото',
-        (true, final many) => 'Резервная копия сохранена без $many фото',
+        (false, _) => context.l10n.errorSaveFile,
+        (true, 0) => context.l10n.backupSaved,
+        (true, final count) => context.l10n.backupSavedWithoutPhotos(count),
       });
     } on Object catch (_) {
-      if (mounted) _showBackupMessage('Не удалось создать резервную копию');
+      if (mounted) _showBackupMessage(context.l10n.errorCreateBackup);
     }
   }
 
@@ -213,20 +213,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             insetPadding: EdgeInsets.zero,
-            title: const Text('Заменить локальные данные?'),
-            content: const Text(
-              'Импорт заменит гардероб, образы, избранное, историю и оценки. '
-              'Текущие данные будут перезаписаны.',
+            title: Text(context.l10n.replaceDataTitle),
+            content: Text(
+              context.l10n.replaceDataBody,
             ),
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Отмена'),
+                child: Text(context.l10n.cancel),
               ),
               FilledButton(
                 key: const Key('backup-import-confirm'),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Заменить'),
+                child: Text(context.l10n.replace),
               ),
             ],
           ),
@@ -236,8 +235,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final result = await widget.backupService!.importArchive(contents);
       if (!mounted) return;
       _showBackupMessage(
-        'Импортировано: ${result.wardrobeCount} вещей, '
-        '${result.outfitCount} образов',
+        context.l10n.importedSummary(result.wardrobeCount, result.outfitCount),
       );
       await _load();
     } on FormatException catch (error) {
@@ -246,7 +244,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
     } on Object catch (_) {
       if (mounted) {
-        _showBackupMessage('Не удалось импортировать резервную копию');
+        _showBackupMessage(context.l10n.errorImportBackup);
       }
     }
   }
@@ -276,7 +274,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return _glassScaffold(
         appBar: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-          title: const Text('Профиль'),
+          title: Text(context.l10n.tabProfile),
         ),
         body: const Center(
           child: CircularProgressIndicator(key: Key('profile-loading')),
@@ -287,7 +285,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return _glassScaffold(
         appBar: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-          title: const Text('Профиль'),
+          title: Text(context.l10n.tabProfile),
         ),
         body: _ErrorState(onRetry: _load),
       );
@@ -298,37 +296,37 @@ class _ProfileScreenState extends State<ProfileScreen> {
       child: _glassScaffold(
         appBar: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-          title: const Text('Профиль'),
+          title: Text(context.l10n.tabProfile),
           actions: widget.backupService == null
               ? null
               : <Widget>[
                   PopupMenuButton<String>(
                     key: const Key('backup-menu'),
-                    tooltip: 'Резервная копия',
+                    tooltip: context.l10n.backupTooltip,
                     icon: const Icon(Icons.backup_outlined),
                     onSelected: (action) {
                       if (action == 'export') _exportBackup();
                       if (action == 'import') _importBackup();
                     },
-                    itemBuilder: (_) => const <PopupMenuEntry<String>>[
+                    itemBuilder: (_) => <PopupMenuEntry<String>>[
                       PopupMenuItem<String>(
-                        key: Key('backup-export'),
+                        key: const Key('backup-export'),
                         value: 'export',
-                        child: Text('Сохранить резервную копию'),
+                        child: Text(context.l10n.saveBackup),
                       ),
                       PopupMenuItem<String>(
-                        key: Key('backup-import'),
+                        key: const Key('backup-import'),
                         value: 'import',
-                        child: Text('Восстановить из файла'),
+                        child: Text(context.l10n.restoreFromFile),
                       ),
                     ],
                   ),
                 ],
           bottom: TabBar(
             tabs: <Widget>[
-              const Tab(text: 'Избранное'),
-              const Tab(text: 'История'),
-              if (hasOutfits) const Tab(text: 'Образы'),
+              Tab(text: context.l10n.tabFavorites),
+              Tab(text: context.l10n.tabHistory),
+              if (hasOutfits) Tab(text: context.l10n.tabLooks),
             ],
           ),
         ),
@@ -346,11 +344,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildOutfits() {
     final outfits = _outfits ?? const <Outfit>[];
     if (outfits.isEmpty) {
-      return const _EmptyState(
-        key: Key('outfits-empty'),
+      return _EmptyState(
+        key: const Key('outfits-empty'),
         icon: Icons.checkroom_outlined,
-        title: 'Образов пока нет',
-        subtitle: 'Сохраните готовый образ, чтобы вернуться к нему позже.',
+        title: context.l10n.favoritesEmptyTitle,
+        subtitle: context.l10n.favoritesEmptyBody,
       );
     }
     return ListView.separated(
@@ -372,11 +370,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildFavorites() {
     final favorites = _favorites ?? const <Outfit>[];
     if (favorites.isEmpty) {
-      return const _EmptyState(
-        key: Key('favorites-empty'),
+      return _EmptyState(
+        key: const Key('favorites-empty'),
         icon: Icons.favorite_border,
-        title: 'В избранном пока пусто',
-        subtitle: 'Добавляйте образы в избранное, чтобы вернуться к ним позже.',
+        title: context.l10n.favoritesTabEmptyTitle,
+        subtitle: context.l10n.favoritesTabEmptyBody,
       );
     }
     return ListView.separated(
@@ -412,8 +410,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: TextButton(
               key: const Key('history-clear'),
               onPressed: _clearHistory,
-              child: const Text(
-                'Очистить историю',
+              child: Text(
+                context.l10n.clearHistory,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -421,11 +419,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         Expanded(
           child: history.isEmpty
-              ? const _EmptyState(
-                  key: Key('history-empty'),
+              ? _EmptyState(
+                  key: const Key('history-empty'),
                   icon: Icons.history,
-                  title: 'История пока пуста',
-                  subtitle: 'Показанные образы появятся здесь с датой показа.',
+                  title: context.l10n.historyEmptyTitle,
+                  subtitle: context.l10n.historyEmptyBody,
                 )
               : ListView.separated(
                   key: const Key('history-list'),
@@ -498,7 +496,7 @@ class _FavoriteCard extends StatelessWidget {
           IconButton(
             key: Key('favorite-remove-${outfit.id}'),
             onPressed: onRemove,
-            tooltip: 'Убрать из избранного',
+            tooltip: context.l10n.removeFromFavoritesTooltip,
             icon: const Icon(Icons.delete_outline),
             color: AppColors.danger,
           ),
@@ -589,7 +587,7 @@ class _OutfitCard extends StatelessWidget {
                 child: PhotoPreview(
                   key: Key('outfit-photo-${outfit.id}'),
                   path: outfit.photoPath!,
-                  semanticLabel: 'Фото образа: ${outfit.name}',
+                  semanticLabel: context.l10n.outfitPhotoWithName(outfit.name),
                 ),
               ),
             ),
@@ -661,7 +659,7 @@ class _TappableOutfitCard extends StatelessWidget {
 String _outfitSummary(Outfit outfit, int itemCount) {
   return '${seasonLabel(outfit.context.season)} · '
       '${dayPartLabel(outfit.context.dayPart)} · '
-      'Вещей: $itemCount';
+      '${appStrings.itemsCountLabel(itemCount)}';
 }
 
 class _EmptyState extends StatelessWidget {
@@ -725,12 +723,12 @@ class _ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Не удалось загрузить профиль',
+              context.l10n.errorLoadProfile,
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Попробуйте ещё раз.',
+              context.l10n.tryAgain,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -740,7 +738,7 @@ class _ErrorState extends StatelessWidget {
             OutlinedButton(
               key: const Key('profile-retry'),
               onPressed: onRetry,
-              child: const Text('Повторить'),
+              child: Text(context.l10n.retry),
             ),
           ],
         ),

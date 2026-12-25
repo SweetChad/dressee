@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:dressee/l10n/l10n.dart';
+
 
 /// Minimal ZIP writer/reader for the backup archive.
 ///
@@ -151,7 +153,7 @@ class ZipStreamEncoder {
 /// only writes stored archives.
 Map<String, Uint8List> readZipArchive(Uint8List source) {
   if (source.length < 22) {
-    throw const FormatException('Архив повреждён');
+    throw FormatException(appStrings.backupArchiveCorrupt);
   }
   final data = ByteData.sublistView(source);
   var endOffset = -1;
@@ -167,7 +169,7 @@ Map<String, Uint8List> readZipArchive(Uint8List source) {
     }
   }
   if (endOffset < 0) {
-    throw const FormatException('Архив повреждён');
+    throw FormatException(appStrings.backupArchiveCorrupt);
   }
   final disk = data.getUint16(endOffset + 4, Endian.little);
   final directoryDisk = data.getUint16(endOffset + 6, Endian.little);
@@ -179,7 +181,7 @@ Map<String, Uint8List> readZipArchive(Uint8List source) {
       directoryDisk != 0 ||
       entriesOnDisk != totalEntries ||
       directoryOffset + directorySize > source.length) {
-    throw const FormatException('Архив повреждён');
+    throw FormatException(appStrings.backupArchiveCorrupt);
   }
 
   final entries = <String, Uint8List>{};
@@ -187,7 +189,7 @@ Map<String, Uint8List> readZipArchive(Uint8List source) {
   for (var index = 0; index < totalEntries; index++) {
     if (position + 46 > source.length ||
         data.getUint32(position, Endian.little) != 0x02014b50) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     final flags = data.getUint16(position + 8, Endian.little);
     final method = data.getUint16(position + 10, Endian.little);
@@ -201,44 +203,44 @@ Map<String, Uint8List> readZipArchive(Uint8List source) {
     final nameStart = position + 46;
     final nameEnd = nameStart + nameLength;
     if (nameEnd > source.length) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     final name = utf8.decode(
       Uint8List.sublistView(source, nameStart, nameEnd),
     );
     position = nameEnd + extraLength + commentLength;
     if (position > source.length) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     if ((flags & 0x1) != 0) {
-      throw const FormatException('Зашифрованные файлы не поддерживаются');
+      throw FormatException(appStrings.zipEncryptedUnsupported);
     }
     if (method != 0) {
-      throw const FormatException('Сжатие в архиве не поддерживается');
+      throw FormatException(appStrings.zipCompressionUnsupported);
     }
     if (compressedSize != uncompressedSize) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     if (name.endsWith('/')) {
       continue;
     }
     if (localOffset + 30 > source.length ||
         data.getUint32(localOffset, Endian.little) != 0x04034b50) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     final localNameLength = data.getUint16(localOffset + 26, Endian.little);
     final localExtraLength = data.getUint16(localOffset + 28, Endian.little);
     final dataStart = localOffset + 30 + localNameLength + localExtraLength;
     final dataEnd = dataStart + compressedSize;
     if (dataEnd > source.length) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     final bytes = Uint8List.sublistView(source, dataStart, dataEnd);
     if (crc32(bytes) != checksum) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     if (entries.containsKey(name)) {
-      throw const FormatException('Архив повреждён');
+      throw FormatException(appStrings.backupArchiveCorrupt);
     }
     entries[name] = bytes;
   }

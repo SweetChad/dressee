@@ -210,7 +210,7 @@ void main() {
     expect(boots.name, 'Ботинки');
     expect(boots.category, ItemCategory.shoes);
 
-    expect(find.text('Добавлено 3 вещей'), findsOneWidget);
+    expect(find.text('Добавлено 3 вещи'), findsOneWidget);
     expect(find.byKey(const Key('wardrobe-list')), findsOneWidget);
   });
 

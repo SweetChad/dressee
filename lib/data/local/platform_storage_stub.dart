@@ -1,3 +1,5 @@
+import 'package:dressee/l10n/l10n.dart';
+
 import 'in_memory_local_storage.dart';
 import 'local_storage.dart';
 
@@ -16,7 +18,5 @@ Future<LocalStorage> createPlatformLocalStorage({
       return FallbackInMemoryLocalStorage('$error');
     }
   }
-  return FallbackInMemoryLocalStorage(
-    'Платформа не поддерживает постоянное локальное хранилище',
-  );
+  return FallbackInMemoryLocalStorage(appStrings.storagePlatformUnsupported);
 }

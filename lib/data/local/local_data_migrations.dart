@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:dressee/l10n/l10n.dart';
+
 import 'local_storage.dart';
 
 /// Announces local datasets that were left untouched because they were saved
@@ -87,7 +89,7 @@ abstract final class LocalDataMigrations {
   /// Wraps a legacy v1 list into a versioned envelope, keeping every field.
   static Map<String, dynamic> migrateListV1ToV2(Object? oldJson) {
     if (oldJson is! List) {
-      throw const FormatException('Ожидался список');
+      throw FormatException(appStrings.migrationExpectedList);
     }
     return <String, dynamic>{
       versionField: 2,
@@ -103,11 +105,11 @@ abstract final class LocalDataMigrations {
   /// Versions a legacy v1 library object, keeping unknown keys intact.
   static Map<String, dynamic> migrateLibraryV1ToV2(Object? oldJson) {
     if (oldJson is! Map) {
-      throw const FormatException('Ожидался объект');
+      throw FormatException(appStrings.migrationExpectedObject);
     }
     final data = Map<String, dynamic>.from(oldJson);
     if (data['favorites'] is! List || data['history'] is! List) {
-      throw const FormatException('Библиотека повреждена');
+      throw FormatException(appStrings.migrationLibraryCorrupt);
     }
     return <String, dynamic>{...data, versionField: 2};
   }

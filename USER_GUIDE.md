@@ -382,6 +382,9 @@ python3 -m http.server 8080 --directory build/web
 ## 11. Для разработчика
 
 ```bash
+# обновить локализацию после правок lib/l10n/app_ru.arb
+flutter gen-l10n
+
 # тесты
 flutter test
 

@@ -1,3 +1,5 @@
+import 'package:dressee/l10n/l10n.dart';
+
 import 'share_payload.dart';
 import 'share_result.dart';
 import 'share_service.dart';
@@ -53,11 +55,11 @@ class StubShareService implements ShareService {
   String _messageFor(ShareStatus status) {
     switch (status) {
       case ShareStatus.shared:
-        return 'Образ отправлен';
+        return appStrings.shareSent;
       case ShareStatus.copied:
-        return 'Ссылка скопирована';
+        return appStrings.shareLinkCopied;
       case ShareStatus.failed:
-        return 'Не удалось поделиться';
+        return appStrings.shareFailed;
     }
   }
 }

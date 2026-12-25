@@ -1,4 +1,5 @@
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/l10n/l10n.dart';
 
 import 'share_payload.dart';
 
@@ -7,22 +8,23 @@ import 'share_payload.dart';
 /// The text starts with a Russian intro, adds a short context summary
 /// (season, weather, day part) and appends [url] when one is provided.
 SharePayload buildOutfitSharePayload(Outfit outfit, {String? url}) {
-  final summary =
-      'Сезон: ${_seasonLabel(outfit.context.season)}, '
-      'погода: ${_weatherLabel(outfit.context.weather)}, '
-      'время: ${_dayPartLabel(outfit.context.dayPart)}.';
+  final summary = appStrings.shareSummary(
+    _seasonLabel(outfit.context.season),
+    _weatherLabel(outfit.context.weather),
+    _dayPartLabel(outfit.context.dayPart),
+  );
 
   final buffer = StringBuffer()
-    ..write('Образ «${outfit.name}» из dressee. ')
+    ..write('${appStrings.shareOutfitIntro(outfit.name)} ')
     ..write(summary);
   if (url != null && url.trim().isNotEmpty) {
     buffer
-      ..write(' Ссылка: ')
+      ..write(' ${appStrings.shareLinkLabel} ')
       ..write(url);
   }
 
   return SharePayload(
-    title: 'Образ: ${outfit.name}',
+    title: appStrings.shareTitle(outfit.name),
     text: buffer.toString(),
     url: url,
   );
@@ -31,42 +33,42 @@ SharePayload buildOutfitSharePayload(Outfit outfit, {String? url}) {
 String _seasonLabel(Season season) {
   switch (season) {
     case Season.winter:
-      return 'Зима';
+      return appStrings.seasonWinter;
     case Season.spring:
-      return 'Весна';
+      return appStrings.seasonSpring;
     case Season.summer:
-      return 'Лето';
+      return appStrings.seasonSummer;
     case Season.autumn:
-      return 'Осень';
+      return appStrings.seasonAutumn;
   }
 }
 
 String _weatherLabel(Weather weather) {
   switch (weather) {
     case Weather.sunny:
-      return 'Солнечно';
+      return appStrings.weatherSunny;
     case Weather.cloudy:
-      return 'Облачно';
+      return appStrings.weatherCloudy;
     case Weather.rain:
-      return 'Дождь';
+      return appStrings.weatherRain;
     case Weather.snow:
-      return 'Снег';
+      return appStrings.weatherSnow;
     case Weather.hot:
-      return 'Жарко';
+      return appStrings.weatherHot;
     case Weather.cold:
-      return 'Холодно';
+      return appStrings.weatherCold;
   }
 }
 
 String _dayPartLabel(DayPart dayPart) {
   switch (dayPart) {
     case DayPart.morning:
-      return 'Утро';
+      return appStrings.dayPartMorning;
     case DayPart.day:
-      return 'День';
+      return appStrings.dayPartDay;
     case DayPart.evening:
-      return 'Вечер';
+      return appStrings.dayPartEvening;
     case DayPart.night:
-      return 'Ночь';
+      return appStrings.dayPartNight;
   }
 }

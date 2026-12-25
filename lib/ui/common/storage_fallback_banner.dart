@@ -1,3 +1,4 @@
+import 'package:dressee/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -41,7 +42,7 @@ class StorageFallbackBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Данные не сохраняются',
+                      context.l10n.storageNotSavedTitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -49,8 +50,7 @@ class StorageFallbackBanner extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Не удалось открыть локальное хранилище. '
-                      'Изменения пропадут после закрытия приложения.',
+                      context.l10n.storageNotSavedBody,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.textMuted,
                       ),

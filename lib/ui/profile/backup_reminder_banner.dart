@@ -1,3 +1,4 @@
+import 'package:dressee/l10n/l10n.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
@@ -50,7 +51,7 @@ class BackupReminderBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      'Сделайте резервную копию',
+                      context.l10n.backupReminderTitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: AppColors.textPrimary,
@@ -70,7 +71,7 @@ class BackupReminderBanner extends StatelessWidget {
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text('Напомнить позже'),
+                          child: Text(context.l10n.remindLater),
                         ),
                         TextButton(
                           key: const Key('backup-reminder-dismiss'),
@@ -83,7 +84,7 @@ class BackupReminderBanner extends StatelessWidget {
                             minimumSize: Size.zero,
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text('Скрыть'),
+                          child: Text(context.l10n.hide),
                         ),
                       ],
                     ),

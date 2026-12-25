@@ -1,5 +1,6 @@
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/common/labels.dart';
 import 'package:dressee/ui/looks/look_card.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
@@ -329,7 +330,7 @@ class _LookDetailPageState extends State<_LookDetailPage> {
                   anchoredCard,
                   const SizedBox(height: AppSpacing.md),
                   Text(
-                    'Контекст подбора',
+                    context.l10n.selectionContext,
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: AppColors.textMuted,
                       fontWeight: FontWeight.w600,
@@ -375,7 +376,7 @@ class _LookDetailPageState extends State<_LookDetailPage> {
                 child: IconButton(
                   key: const Key('look-detail-close'),
                   autofocus: true,
-                  tooltip: 'Закрыть',
+                  tooltip: context.l10n.close,
                   onPressed: _close,
                   icon: const Icon(Icons.close),
                 ),

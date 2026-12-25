@@ -1,4 +1,5 @@
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/common/labels.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -31,9 +32,9 @@ class OutfitDetailsSheet extends StatelessWidget {
     ];
     final extraChipLabels = <String>[
       outfit.source == OutfitSource.generated
-          ? 'Подобран автоматически'
-          : 'Сохранённый образ',
-      if (outfit.favorite) 'В избранном',
+          ? context.l10n.pickedAutomatically
+          : context.l10n.savedOutfit,
+      if (outfit.favorite) context.l10n.inFavorites,
     ];
     final explicitShownAt = shownAt;
     final shown = explicitShownAt ?? outfit.lastShownAt;
@@ -69,7 +70,7 @@ class OutfitDetailsSheet extends StatelessWidget {
                     IconButton(
                       key: const Key('outfit-details-close'),
                       onPressed: () => Navigator.of(context).pop(),
-                      tooltip: 'Закрыть',
+                      tooltip: context.l10n.close,
                       icon: const Icon(Icons.close),
                     ),
                   ],
@@ -83,14 +84,14 @@ class OutfitDetailsSheet extends StatelessWidget {
                       child: PhotoPreview(
                         key: Key('outfit-details-photo-${outfit.id}'),
                         path: outfit.photoPath!,
-                        semanticLabel: 'Фото образа: ${outfit.name}',
+                        semanticLabel: context.l10n.outfitPhotoWithName(outfit.name),
                       ),
                     ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                 ],
                 Text(
-                  'Создан: ${_formatDate(outfit.createdAt)}',
+                  context.l10n.createdAt(_formatDate(outfit.createdAt)),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: AppColors.textMuted,
                   ),
@@ -99,8 +100,8 @@ class OutfitDetailsSheet extends StatelessWidget {
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     explicitShownAt != null
-                        ? 'Показан: ${_formatDateTime(explicitShownAt)}'
-                        : 'Последний показ: ${_formatDateTime(shown)}',
+                        ? context.l10n.shownAt(_formatDateTime(explicitShownAt))
+                        : context.l10n.lastShownAt(_formatDateTime(shown)),
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: AppColors.textMuted,
                     ),
@@ -119,7 +120,7 @@ class OutfitDetailsSheet extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 Text(
-                  'Вещи в образе',
+                  context.l10n.outfitItemsTitle,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
@@ -133,7 +134,7 @@ class OutfitDetailsSheet extends StatelessWidget {
                       _InfoChip(
                         label:
                             itemNames[outfit.itemIds[index]] ??
-                            'Вещь ${index + 1}',
+                            context.l10n.itemFallbackName(index + 1),
                       ),
                   ],
                 ),

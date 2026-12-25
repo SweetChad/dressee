@@ -2,6 +2,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -93,7 +94,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         if (!mounted) {
           return;
         }
-        setState(() => _error = 'Не удалось открыть фото');
+        setState(() => _error = context.l10n.errorOpenPhoto);
         return;
       }
       if (!mounted) {
@@ -143,7 +144,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         : colors.join(', ');
     return _BatchDraft(
       photoPath: photoPath,
-      name: TextEditingController(text: 'Вещь $position'),
+      name: TextEditingController(text: appStrings.itemFallbackName(position)),
       color: TextEditingController(text: initialColor),
       category: null,
       pattern: Pattern.solid,
@@ -161,18 +162,18 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
 
   void _save() {
     if (_drafts.isEmpty) {
-      setState(() => _error = 'Добавьте хотя бы одно фото');
+      setState(() => _error = context.l10n.errorAtLeastOnePhoto);
       return;
     }
     for (final draft in _drafts) {
       if (draft.name.text.trim().isEmpty) {
-        setState(() => _error = 'Укажите название у каждой вещи');
+        setState(() => _error = context.l10n.errorNameEachItem);
         return;
       }
     }
     for (final draft in _drafts) {
       if (draft.category == null) {
-        setState(() => _error = 'Выберите категорию у каждой вещи');
+        setState(() => _error = context.l10n.errorCategoryEachItem);
         return;
       }
     }
@@ -180,7 +181,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     for (final draft in _drafts) {
       final parsed = parseHexColors(draft.color.text);
       if (parsed == null) {
-        setState(() => _error = 'Формат: #RRGGBB');
+        setState(() => _error = context.l10n.errorColorFormat);
         return;
       }
       colors.add(parsed);
@@ -231,13 +232,12 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'Быстрое добавление',
+                          context.l10n.batchAddTitle,
                           style: theme.textTheme.headlineSmall,
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Выберите несколько фото — цвета определятся по фото, '
-                          'а категорию и название укажите сами.',
+                          context.l10n.batchAddDescription,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.textMuted,
                           ),
@@ -255,7 +255,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                                   ),
                                 )
                               : const Icon(Icons.add_photo_alternate_outlined),
-                          label: const Text('Выбрать фото'),
+                          label: Text(context.l10n.choosePhotos),
                         ),
                         if (_error != null) ...<Widget>[
                           const SizedBox(height: AppSpacing.sm),
@@ -318,7 +318,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                     child: OutlinedButton(
                       key: const Key('batch-add-cancel'),
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Отмена'),
+                      child: Text(context.l10n.cancel),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.md),
@@ -326,7 +326,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                     child: ElevatedButton(
                       key: const Key('batch-add-save'),
                       onPressed: _save,
-                      child: const Text('Сохранить'),
+                      child: Text(context.l10n.save),
                     ),
                   ),
                 ],
@@ -378,7 +378,7 @@ class _BatchDraftCard extends StatelessWidget {
                 child: PhotoPreview(
                   key: Key('batch-photo-$index'),
                   path: draft.photoPath,
-                  semanticLabel: 'Фото: ${draft.name.text}',
+                  semanticLabel: context.l10n.photoSemantics(draft.name.text),
                 ),
               ),
             ),
@@ -391,17 +391,19 @@ class _BatchDraftCard extends StatelessWidget {
                     key: Key('batch-name-$index'),
                     controller: draft.name,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Название'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.fieldName,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   DropdownButtonFormField<ItemCategory>(
                     key: Key('batch-category-$index'),
                     initialValue: draft.category,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Категория',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.fieldCategory,
                     ),
-                    hint: const Text('Выберите категорию'),
+                    hint: Text(context.l10n.chooseCategoryHint),
                     items: ItemCategory.values
                         .map(
                           (category) => DropdownMenuItem<ItemCategory>(
@@ -425,9 +427,9 @@ class _BatchDraftCard extends StatelessWidget {
                       key: Key('batch-color-$index'),
                       controller: draft.color,
                       onChanged: onColorChanged,
-                      decoration: const InputDecoration(
-                        labelText: 'Цвета',
-                        hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.fieldColors,
+                        hintText: context.l10n.colorsHint,
                       ),
                     ),
                     if (draft.colorCandidates.isNotEmpty) ...<Widget>[
@@ -444,7 +446,9 @@ class _BatchDraftCard extends StatelessWidget {
                       key: Key('batch-pattern-$index'),
                       initialValue: draft.pattern,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Узор'),
+                      decoration: InputDecoration(
+                        labelText: context.l10n.fieldPattern,
+                      ),
                       items: Pattern.values
                           .map(
                             (pattern) => DropdownMenuItem<Pattern>(
@@ -472,15 +476,15 @@ class _BatchDraftCard extends StatelessWidget {
                 IconButton(
                   key: Key('batch-remove-$index'),
                   onPressed: onRemove,
-                  tooltip: 'Убрать',
+                  tooltip: context.l10n.removeTooltip,
                   icon: const Icon(Icons.close),
                 ),
                 IconButton(
                   key: Key('batch-details-$index'),
                   onPressed: onToggleDetails,
                   tooltip: draft.expanded
-                      ? 'Скрыть цвет и узор'
-                      : 'Цвет и узор',
+                      ? context.l10n.hideColorPattern
+                      : context.l10n.colorPattern,
                   icon: const Icon(Icons.tune),
                 ),
               ],

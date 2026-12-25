@@ -1,4 +1,5 @@
 import 'package:dressee/domain/utils/hex_color.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/recognition/color_names.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -27,7 +28,7 @@ class ColorCandidateChoices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Цвета с фото — выберите основной',
+          context.l10n.colorCandidatePrompt,
           style: theme.textTheme.bodySmall?.copyWith(
             color: AppColors.textMuted,
           ),
@@ -44,7 +45,10 @@ class ColorCandidateChoices extends StatelessWidget {
                 onSelected: (_) => onSelected(colors[index]),
                 avatar: _ColorSwatch(hex: colors[index]),
                 label: Text(
-                  '${colorNameForHex(colors[index])} · ${colors[index]}',
+                  context.l10n.colorOptionLabel(
+                    colorNameForHex(colors[index]),
+                    colors[index],
+                  ),
                 ),
               ),
           ],

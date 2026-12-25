@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/recommendation/outfit_feedback.dart';
+import 'package:dressee/l10n/l10n.dart';
 
 import '../library/library.dart';
 import 'local_data_changes.dart';
@@ -386,9 +387,7 @@ class BackupService {
           final version = decoded[LocalDataMigrations.versionField];
           if (version is int &&
               version > LocalDataMigrations.currentVersion) {
-            throw const FormatException(
-              'Данные созданы более новой версией приложения',
-            );
+            throw FormatException(appStrings.backupNewerVersion);
           }
         }
       }
@@ -466,56 +465,56 @@ class BackupService {
       final manifestBytes = entries['manifest.json'];
       final dataBytes = entries['data.json'];
       if (manifestBytes == null || dataBytes == null) {
-        throw const FormatException('Архив повреждён');
+        throw FormatException(appStrings.backupArchiveCorrupt);
       }
 
       Map<String, dynamic> decodeJsonObject(Uint8List bytes) {
         try {
           final decoded = jsonDecode(utf8.decode(bytes));
           if (decoded is! Map) {
-            throw const FormatException('Архив повреждён');
+            throw FormatException(appStrings.backupArchiveCorrupt);
           }
           return Map<String, dynamic>.from(decoded);
         } on FormatException {
           rethrow;
         } on Object catch (_) {
-          throw const FormatException('Архив повреждён');
+          throw FormatException(appStrings.backupArchiveCorrupt);
         }
       }
 
       final manifest = decodeJsonObject(manifestBytes);
       final root = decodeJsonObject(dataBytes);
       if (manifest['format'] != formatName || root['format'] != formatName) {
-        throw const FormatException('Это не резервная копия dressee');
+        throw FormatException(appStrings.backupNotDressee);
       }
       if (manifest['version'] != archiveVersion ||
           root['version'] != archiveVersion) {
-        throw const FormatException('Версия резервной копии не поддерживается');
+        throw FormatException(appStrings.backupVersionUnsupported);
       }
       final rawPhotos = root['photos'];
       if (rawPhotos is! Map) {
-        throw const FormatException('Поле "photos" повреждено');
+        throw FormatException(appStrings.backupPhotosFieldCorrupt);
       }
       final photos = <String, String>{};
       for (final entry in rawPhotos.entries) {
         if (entry.key is! String || entry.value is! String) {
-          throw const FormatException('Фото в резервной копии повреждено');
+          throw FormatException(appStrings.backupPhotoCorrupt);
         }
         final entryName = entry.value as String;
         final photoBytes = entries[entryName];
         if (photoBytes == null || photoBytes.isEmpty) {
-          throw const FormatException('В архиве отсутствует файл фото');
+          throw FormatException(appStrings.backupMissingPhotoFile);
         }
         photos[entry.key as String] = _photoDataUrl(photoBytes, entryName);
       }
       final allowedMissingPhotos = <String>{};
       final rawSkipped = manifest['skippedPhotos'];
       if (rawSkipped is! List) {
-        throw const FormatException('Манифест архива повреждён');
+        throw FormatException(appStrings.backupManifestCorrupt);
       }
       for (final value in rawSkipped) {
         if (value is! String) {
-          throw const FormatException('Манифест архива повреждён');
+          throw FormatException(appStrings.backupManifestCorrupt);
         }
         allowedMissingPhotos.add(value);
       }
@@ -528,34 +527,34 @@ class BackupService {
     } on FormatException {
       rethrow;
     } on Object catch (error) {
-      throw FormatException('Резервная копия повреждена: $error');
+      throw FormatException(appStrings.backupCorruptWithError('$error'));
     }
   }
 
   _BackupArchive _validate(String source) {
     try {
       final decoded = jsonDecode(source);
-      if (decoded is! Map) throw const FormatException('Ожидался объект JSON');
+      if (decoded is! Map) throw FormatException(appStrings.backupExpectedJsonObject);
       final root = Map<String, dynamic>.from(decoded);
       if (root['format'] != formatName) {
-        throw const FormatException('Это не резервная копия dressee');
+        throw FormatException(appStrings.backupNotDressee);
       }
       final version = root['version'];
       if (version != currentVersion && version != compactVersion) {
-        throw const FormatException('Версия резервной копии не поддерживается');
+        throw FormatException(appStrings.backupVersionUnsupported);
       }
       final rawPhotos = root['photos'];
       if (rawPhotos is! Map) {
-        throw const FormatException('Поле "photos" повреждено');
+        throw FormatException(appStrings.backupPhotosFieldCorrupt);
       }
       final photos = <String, String>{};
       for (final entry in rawPhotos.entries) {
         if (entry.key is! String || entry.value is! String) {
-          throw const FormatException('Фото в резервной копии повреждено');
+          throw FormatException(appStrings.backupPhotoCorrupt);
         }
         final embedded = entry.value as String;
         if (!_isReadablePhotoData(embedded)) {
-          throw const FormatException('Фото в резервной копии повреждено');
+          throw FormatException(appStrings.backupPhotoCorrupt);
         }
         photos[entry.key as String] = embedded;
       }
@@ -567,7 +566,7 @@ class BackupService {
     } on FormatException {
       rethrow;
     } on Object catch (error) {
-      throw FormatException('Резервная копия повреждена: $error');
+      throw FormatException(appStrings.backupCorruptWithError('$error'));
     }
   }
 
@@ -579,10 +578,10 @@ class BackupService {
   }) {
     List<Map<String, dynamic>> mapList(String key) {
         final value = root[key];
-        if (value is! List) throw FormatException('Поле "$key" повреждено');
+        if (value is! List) throw FormatException(appStrings.backupFieldCorrupt(key));
         return value.map((element) {
           if (element is! Map) {
-            throw FormatException('Запись в "$key" повреждена');
+            throw FormatException(appStrings.backupRecordCorrupt(key));
           }
           return Map<String, dynamic>.from(element);
         }).toList();
@@ -633,7 +632,7 @@ class BackupService {
       for (final entry in rawHistory) {
         if (entry['outfit'] is! Map ||
             DateTime.tryParse('${entry['shownAt']}') == null) {
-          throw const FormatException('Запись истории повреждена');
+          throw FormatException(appStrings.backupHistoryRecordCorrupt);
         }
         final outfit = _validatePhoto(
           Map<String, dynamic>.from(entry['outfit'] as Map),
@@ -689,21 +688,21 @@ class BackupService {
       if (path is! String ||
           embedded is! String ||
           !embedded.startsWith('data:')) {
-        throw const FormatException('Ссылка на фото повреждена');
+        throw FormatException(appStrings.backupPhotoLinkCorrupt);
       }
       final registered = photos[path];
       if (registered != embedded) {
-        throw const FormatException('Фото отсутствует в архиве');
+        throw FormatException(appStrings.backupPhotoMissingInArchive);
       }
     } else if (allowRootReference) {
       if (path is String &&
           _isPhotoPath(path) &&
           !photos.containsKey(path) &&
           !allowedMissingPhotos.contains(path)) {
-        throw const FormatException('В архиве отсутствует файл фото');
+        throw FormatException(appStrings.backupMissingPhotoFile);
       }
     } else if (path case final String value when !value.startsWith('data:')) {
-      throw const FormatException('В архиве отсутствует файл фото');
+      throw FormatException(appStrings.backupMissingPhotoFile);
     }
     return copy;
   }
@@ -730,7 +729,7 @@ class BackupService {
     try {
       return utf8.decode(bytes);
     } on FormatException {
-      throw const FormatException('Это не резервная копия dressee');
+      throw FormatException(appStrings.backupNotDressee);
     }
   }
 
@@ -784,21 +783,19 @@ class BackupService {
     } else if (decoded is Map) {
       final version = decoded[LocalDataMigrations.versionField];
       if (version is int && version > LocalDataMigrations.currentVersion) {
-        throw const FormatException(
-          'Данные созданы более новой версией приложения',
-        );
+        throw FormatException(appStrings.backupNewerVersion);
       }
       final rawItems = decoded[LocalDataMigrations.itemsField];
       if (version != LocalDataMigrations.currentVersion || rawItems is! List) {
-        throw const FormatException('Локальные данные повреждены');
+        throw FormatException(appStrings.backupLocalDataCorrupt);
       }
       items = rawItems;
     } else {
-      throw const FormatException('Локальные данные повреждены');
+      throw FormatException(appStrings.backupLocalDataCorrupt);
     }
     return items.map((element) {
       if (element is! Map) {
-        throw const FormatException('Локальная запись повреждена');
+        throw FormatException(appStrings.backupLocalRecordCorrupt);
       }
       return fromJson(Map<String, dynamic>.from(element));
     }).toList();
@@ -810,27 +807,25 @@ class BackupService {
     }
     final decoded = jsonDecode(raw);
     if (decoded is! Map) {
-      throw const FormatException('Локальная библиотека повреждена');
+      throw FormatException(appStrings.backupLocalLibraryCorrupt);
     }
     final data = Map<String, dynamic>.from(decoded);
     final version = data[LocalDataMigrations.versionField];
     if (version is int && version > LocalDataMigrations.currentVersion) {
-      throw const FormatException(
-        'Данные созданы более новой версией приложения',
-      );
+      throw FormatException(appStrings.backupNewerVersion);
     }
     if (version != null && version != LocalDataMigrations.currentVersion) {
-      throw const FormatException('Локальная библиотека повреждена');
+      throw FormatException(appStrings.backupLocalLibraryCorrupt);
     }
     final rawFavorites = data['favorites'];
     final rawHistory = data['history'];
     if (rawFavorites is! List || rawHistory is! List) {
-      throw const FormatException('Локальная библиотека повреждена');
+      throw FormatException(appStrings.backupLocalLibraryCorrupt);
     }
     final favorites = <String, Outfit>{};
     for (final value in rawFavorites) {
       if (value is! Map) {
-        throw const FormatException('Избранное повреждено');
+        throw FormatException(appStrings.backupFavoritesCorrupt);
       }
       final outfit = Outfit.fromJson(Map<String, dynamic>.from(value));
       favorites[outfit.id] = outfit;
@@ -838,7 +833,7 @@ class BackupService {
     final history = <String, HistoryEntry>{};
     for (final value in rawHistory) {
       if (value is! Map || value['outfit'] is! Map) {
-        throw const FormatException('История повреждена');
+        throw FormatException(appStrings.backupHistoryCorrupt);
       }
       final entry = Map<String, dynamic>.from(value);
       final outfit = Outfit.fromJson(
@@ -846,7 +841,7 @@ class BackupService {
       );
       final shownAt = DateTime.tryParse('${entry['shownAt']}');
       if (shownAt == null) {
-        throw const FormatException('Дата истории повреждена');
+        throw FormatException(appStrings.backupHistoryDateCorrupt);
       }
       history[outfit.id] = HistoryEntry(outfit: outfit, shownAt: shownAt);
     }

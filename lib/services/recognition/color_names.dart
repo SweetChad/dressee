@@ -1,4 +1,5 @@
 import 'package:dressee/domain/utils/color_lab.dart';
+import 'package:dressee/l10n/l10n.dart';
 
 /// A human-readable color name paired with a representative hex value.
 class NamedColor {
@@ -12,26 +13,26 @@ class NamedColor {
 }
 
 /// Basic clothing colors used to name detected shades.
-const List<NamedColor> namedColorPalette = <NamedColor>[
-  NamedColor('Белый', '#FFFFFF'),
-  NamedColor('Светло-серый', '#C0C0C0'),
-  NamedColor('Серый', '#808080'),
-  NamedColor('Тёмно-серый', '#404040'),
-  NamedColor('Чёрный', '#000000'),
-  NamedColor('Красный', '#D32F2F'),
-  NamedColor('Бордовый', '#7A1F2B'),
-  NamedColor('Оранжевый', '#E07A1F'),
-  NamedColor('Жёлтый', '#E3C53A'),
-  NamedColor('Зелёный', '#43A047'),
-  NamedColor('Бирюзовый', '#26A69A'),
-  NamedColor('Голубой', '#5AA9D6'),
-  NamedColor('Синий', '#1E5BD6'),
-  NamedColor('Тёмно-синий', '#1E3F73'),
-  NamedColor('Фиолетовый', '#7B4FA3'),
-  NamedColor('Розовый', '#D985A8'),
-  NamedColor('Коричневый', '#7A4A2B'),
-  NamedColor('Бежевый', '#D9C6A5'),
-];
+final List<NamedColor> namedColorPalette = List.unmodifiable(<NamedColor>[
+  NamedColor(appStrings.colorWhite, '#FFFFFF'),
+  NamedColor(appStrings.colorLightGray, '#C0C0C0'),
+  NamedColor(appStrings.colorGray, '#808080'),
+  NamedColor(appStrings.colorDarkGray, '#404040'),
+  NamedColor(appStrings.colorBlack, '#000000'),
+  NamedColor(appStrings.colorRed, '#D32F2F'),
+  NamedColor(appStrings.colorBurgundy, '#7A1F2B'),
+  NamedColor(appStrings.colorOrange, '#E07A1F'),
+  NamedColor(appStrings.colorYellow, '#E3C53A'),
+  NamedColor(appStrings.colorGreen, '#43A047'),
+  NamedColor(appStrings.colorTurquoise, '#26A69A'),
+  NamedColor(appStrings.colorLightBlue, '#5AA9D6'),
+  NamedColor(appStrings.colorBlue, '#1E5BD6'),
+  NamedColor(appStrings.colorDarkBlue, '#1E3F73'),
+  NamedColor(appStrings.colorPurple, '#7B4FA3'),
+  NamedColor(appStrings.colorPink, '#D985A8'),
+  NamedColor(appStrings.colorBrown, '#7A4A2B'),
+  NamedColor(appStrings.colorBeige, '#D9C6A5'),
+]);
 
 /// Returns the palette entry closest to [hex] in Lab space.
 NamedColor nearestNamedColor(String hex) {

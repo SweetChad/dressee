@@ -1,4 +1,5 @@
 import 'package:dressee/domain/recommendation/recommendation.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
 import 'package:dressee/ui/theme/glass.dart';
@@ -186,7 +187,7 @@ class _LookCardState extends State<LookCard> {
                 Expanded(
                   child: Text(
                     widget.savedName ??
-                        (isSaved ? 'Сохранённый образ' : 'Новый образ'),
+                        (isSaved ? context.l10n.savedOutfit : context.l10n.newOutfitTitle),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -204,7 +205,7 @@ class _LookCardState extends State<LookCard> {
                     borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
                   ),
                   child: Text(
-                    'Оценка стиля: ${recommendation.styleScore}',
+                    context.l10n.styleScoreLabel(recommendation.styleScore),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.surface,
                       fontWeight: FontWeight.w600,
@@ -239,7 +240,7 @@ class _LookCardState extends State<LookCard> {
                 recommendation.reasons.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Причины',
+                context.l10n.reasons,
                 style: theme.textTheme.labelLarge?.copyWith(
                   color: AppColors.textMuted,
                   fontWeight: FontWeight.w600,
@@ -274,7 +275,7 @@ class _LookCardState extends State<LookCard> {
                             : Icons.thumb_up_outlined,
                         size: 18,
                       ),
-                      label: const Text('Нравится'),
+                      label: Text(context.l10n.like),
                     ),
                   if (widget.onDislike != null)
                     TextButton.icon(
@@ -286,25 +287,25 @@ class _LookCardState extends State<LookCard> {
                             : Icons.thumb_down_outlined,
                         size: 18,
                       ),
-                      label: const Text('Не нравится'),
+                      label: Text(context.l10n.dislike),
                     ),
                   if (widget.onFavorite != null)
                     TextButton(
                       key: Key('looks-favorite-$index'),
                       onPressed: widget.onFavorite,
-                      child: const Text('В избранное'),
+                      child: Text(context.l10n.addToFavorites),
                     ),
                   if (widget.onHistory != null)
                     TextButton(
                       key: Key('looks-history-$index'),
                       onPressed: widget.onHistory,
-                      child: const Text('В историю'),
+                      child: Text(context.l10n.addToHistory),
                     ),
                   if (widget.onShare != null)
                     TextButton(
                       key: Key('looks-share-$index'),
                       onPressed: widget.onShare,
-                      child: const Text('Поделиться'),
+                      child: Text(context.l10n.share),
                     ),
                 ],
               ),

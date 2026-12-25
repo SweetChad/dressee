@@ -8,6 +8,7 @@ import 'package:dressee/domain/recommendation/outfit_feedback.dart';
 import 'package:dressee/domain/recommendation/recommendation.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/share/outfit_share_payload.dart';
 import 'package:dressee/services/share/share_service.dart';
 import 'package:dressee/ui/context/context_selector.dart';
@@ -363,7 +364,7 @@ class _LooksScreenState extends State<LooksScreen>
     }
     final outfit = Outfit(
       id: newEntityId('generated'),
-      name: 'Новый образ',
+      name: appStrings.newOutfitTitle,
       itemIds: recommendation.itemIds,
       context: _context,
       createdAt: now,
@@ -410,14 +411,14 @@ class _LooksScreenState extends State<LooksScreen>
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось загрузить вещи');
+      _showMessage(context.l10n.errorLoadItems);
       return;
     }
     if (!mounted) {
       return;
     }
     if (items.isEmpty) {
-      _showMessage('Сначала добавьте вещи в гардероб');
+      _showMessage(context.l10n.errorAddItemsFirst);
       return;
     }
     final outfit = await showModalBottomSheet<Outfit>(
@@ -442,7 +443,7 @@ class _LooksScreenState extends State<LooksScreen>
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось сохранить образ');
+      _showMessage(context.l10n.errorSaveOutfit);
       return;
     }
     if (!mounted) {
@@ -452,7 +453,7 @@ class _LooksScreenState extends State<LooksScreen>
     if (!mounted) {
       return;
     }
-    _showMessage('Образ сохранён');
+    _showMessage(context.l10n.outfitSaved);
   }
 
   void _showMessage(String message) {
@@ -476,7 +477,7 @@ class _LooksScreenState extends State<LooksScreen>
         return;
       }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Добавлено в избранное')),
+        SnackBar(content: Text(context.l10n.addedToFavorites)),
       );
     } on Object catch (error) {
       if (!mounted) {
@@ -485,7 +486,7 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            storageErrorMessage(error, 'Не удалось добавить в избранное'),
+            storageErrorMessage(error, context.l10n.errorAddToFavorites),
           ),
         ),
       );
@@ -506,7 +507,7 @@ class _LooksScreenState extends State<LooksScreen>
         return;
       }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Добавлено в историю')),
+        SnackBar(content: Text(context.l10n.addedToHistory)),
       );
     } on Object catch (error) {
       if (!mounted) {
@@ -515,7 +516,7 @@ class _LooksScreenState extends State<LooksScreen>
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            storageErrorMessage(error, 'Не удалось добавить в историю'),
+            storageErrorMessage(error, context.l10n.errorAddToHistory),
           ),
         ),
       );
@@ -536,14 +537,14 @@ class _LooksScreenState extends State<LooksScreen>
         return;
       }
       messenger.showSnackBar(
-        SnackBar(content: Text(result.message ?? 'Не удалось поделиться')),
+        SnackBar(content: Text(result.message ?? context.l10n.shareFailed)),
       );
     } on Object catch (_) {
       if (!mounted) {
         return;
       }
       messenger.showSnackBar(
-        const SnackBar(content: Text('Не удалось поделиться')),
+        SnackBar(content: Text(context.l10n.shareFailed)),
       );
     }
   }
@@ -568,7 +569,7 @@ class _LooksScreenState extends State<LooksScreen>
       if (!mounted) {
         return;
       }
-      _showMessage('Не удалось сохранить оценку');
+      _showMessage(context.l10n.errorSaveFeedback);
       return;
     }
     if (!mounted) {
@@ -580,8 +581,8 @@ class _LooksScreenState extends State<LooksScreen>
     }
     _showMessage(
       verdict == OutfitVerdict.like
-          ? 'Учтём: образ нравится'
-          : 'Учтём: образ не нравится',
+          ? context.l10n.feedbackLiked
+          : context.l10n.feedbackDisliked,
     );
   }
 
@@ -600,18 +601,18 @@ class _LooksScreenState extends State<LooksScreen>
                 child: AppBar(
                   primary: false,
                   flexibleSpace: glassAppBarBackdrop(),
-                  title: const Text('Образы'),
+                  title: Text(context.l10n.tabLooks),
                   actions: [
                     IconButton(
                       key: const Key('looks-add-outfit'),
                       onPressed: _openAddOutfit,
-                      tooltip: 'Добавить образ',
+                      tooltip: context.l10n.addOutfitTooltip,
                       icon: const Icon(Icons.add_photo_alternate_outlined),
                     ),
                     IconButton(
                       key: const Key('looks-refresh'),
                       onPressed: _load,
-                      tooltip: 'Обновить образы',
+                      tooltip: context.l10n.refreshLooksTooltip,
                       icon: const Icon(Icons.refresh),
                     ),
                   ],
@@ -744,10 +745,10 @@ class _LooksEmptyState extends StatelessWidget {
               color: AppColors.border,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Пока нет образов', style: theme.textTheme.titleMedium),
+            Text(context.l10n.looksEmptyTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Добавьте вещи в гардероб и обновите рекомендации.',
+              context.l10n.looksEmptyBody,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -782,12 +783,12 @@ class _LooksErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Не удалось подобрать образы',
+              context.l10n.errorGenerateLooks,
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Попробуйте ещё раз.',
+              context.l10n.tryAgain,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -797,7 +798,7 @@ class _LooksErrorState extends StatelessWidget {
             OutlinedButton(
               key: const Key('looks-retry'),
               onPressed: onRetry,
-              child: const Text('Повторить'),
+              child: Text(context.l10n.retry),
             ),
           ],
         ),

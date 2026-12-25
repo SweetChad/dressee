@@ -6,6 +6,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/domain/wardrobe/wardrobe_query.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
@@ -289,7 +290,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage(storageErrorMessage(error, 'Не удалось сохранить вещи'));
+      _showMessage(storageErrorMessage(error, context.l10n.errorSaveItems));
       return;
     }
     if (!mounted) {
@@ -299,7 +300,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
     if (!mounted) {
       return;
     }
-    _showMessage('Добавлено ${items.length} вещей');
+    _showMessage(context.l10n.itemsAdded(items.length));
   }
 
   Future<void> _saveItem(WardrobeItem item) async {
@@ -309,7 +310,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage(storageErrorMessage(error, 'Не удалось сохранить вещь'));
+      _showMessage(storageErrorMessage(error, context.l10n.errorSaveItem));
       return;
     }
     if (!mounted) {
@@ -336,18 +337,18 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           insetPadding: EdgeInsets.zero,
-          title: const Text('Удалить вещь?'),
-          content: Text('«${item.name}» будет удалена из гардероба.'),
+          title: Text(context.l10n.deleteItemTitle),
+          content: Text(context.l10n.deleteItemBody(item.name)),
           actions: <Widget>[
             TextButton(
               key: const Key('wardrobe-delete-cancel'),
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Отмена'),
+              child: Text(context.l10n.cancel),
             ),
             FilledButton(
               key: const Key('wardrobe-delete-confirm'),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Удалить'),
+              child: Text(context.l10n.delete),
             ),
           ],
         ),
@@ -362,7 +363,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage(storageErrorMessage(error, 'Не удалось удалить вещь'));
+      _showMessage(storageErrorMessage(error, context.l10n.errorDeleteItem));
       return;
     }
     final photoPath = item.photoPath;
@@ -441,7 +442,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         if (!mounted) {
           return;
         }
-        _showMessage('Не удалось распознать образ');
+        _showMessage(context.l10n.errorRecognizeOutfit);
         return;
       }
 
@@ -452,7 +453,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         if (!mounted) {
           return;
         }
-        _showMessage('Не удалось сохранить фото');
+        _showMessage(context.l10n.errorSavePhoto);
         return;
       }
 
@@ -465,7 +466,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
             photoPath: path,
             sourcePath: pickedPath,
             createdAt: now,
-            fallbackName: 'Вещь ${index + 1}',
+            fallbackName: appStrings.itemFallbackName(index + 1),
           ),
       ];
       try {
@@ -480,7 +481,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         if (!mounted) {
           return;
         }
-        _showMessage('Не удалось сохранить вещи');
+        _showMessage(context.l10n.errorSaveItems);
         return;
       }
       if (!mounted) {
@@ -490,11 +491,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
       if (!mounted) {
         return;
       }
-      _showMessage(
-        items.length == 1
-            ? 'Добавлена 1 вещь'
-            : 'Добавлено ${items.length} вещей',
-      );
+      _showMessage(context.l10n.itemsAdded(items.length));
     } finally {
       if (mounted) {
         setState(() => _recognizingOutfit = false);
@@ -542,32 +539,32 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           flexibleSpace: glassAppBarBackdrop(),
-          title: const Text('Гардероб'),
+          title: Text(context.l10n.tabWardrobe),
           actions: <Widget>[
             PopupMenuButton<WardrobeSort>(
               key: const Key('wardrobe-sort-button'),
-              tooltip: 'Сортировка',
+              tooltip: context.l10n.wardrobeSortTooltip,
               initialValue: _query.sort,
               onSelected: (sort) =>
                   setState(() => _query = _query.copyWith(sort: sort)),
               icon: const Icon(Icons.sort),
-              itemBuilder: (_) => const <PopupMenuEntry<WardrobeSort>>[
+              itemBuilder: (_) => <PopupMenuEntry<WardrobeSort>>[
                 PopupMenuItem<WardrobeSort>(
-                  key: Key('wardrobe-sort-newest'),
+                  key: const Key('wardrobe-sort-newest'),
                   value: WardrobeSort.newest,
-                  child: Text('Сначала новые'),
+                  child: Text(context.l10n.sortNewest),
                 ),
                 PopupMenuItem<WardrobeSort>(
-                  key: Key('wardrobe-sort-name'),
+                  key: const Key('wardrobe-sort-name'),
                   value: WardrobeSort.name,
-                  child: Text('По названию'),
+                  child: Text(context.l10n.sortByName),
                 ),
               ],
             ),
             IconButton(
               key: const Key('wardrobe-batch-button'),
               onPressed: _openBatchAdd,
-              tooltip: 'Быстрое добавление',
+              tooltip: context.l10n.batchAddTooltip,
               icon: const Icon(Icons.playlist_add),
             ),
             if (_recognizingOutfit)
@@ -585,7 +582,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
               IconButton(
                 key: const Key('wardrobe-add-outfit-photo'),
                 onPressed: _addOutfitFromPhoto,
-                tooltip: 'Добавить образ по фото',
+                tooltip: context.l10n.addOutfitByPhotoTooltip,
                 icon: const Icon(Icons.photo_camera_outlined),
               ),
           ],
@@ -595,7 +592,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
             : FloatingActionButton(
                 key: const Key('wardrobe-add-button'),
                 onPressed: _openAddItem,
-                tooltip: 'Добавить вещь',
+                tooltip: context.l10n.addItemTooltip,
                 child: const Icon(Icons.add),
               ),
         body: _buildBody(),
@@ -637,7 +634,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                   onChanged: (value) =>
                       setState(() => _query = _query.copyWith(search: value)),
                   decoration: InputDecoration(
-                    hintText: 'Поиск по названию',
+                    hintText: context.l10n.searchHint,
                     hintStyle: theme.textTheme.bodyMedium?.copyWith(
                       color: AppColors.textMuted,
                     ),
@@ -646,7 +643,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                         : IconButton(
                             key: const Key('wardrobe-search-clear'),
                             onPressed: _clearSearch,
-                            tooltip: 'Очистить поиск',
+                            tooltip: context.l10n.clearSearchTooltip,
                             icon: const Icon(Icons.clear),
                           ),
                   ),
@@ -657,8 +654,8 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
                 key: const Key('wardrobe-filter-button'),
                 onPressed: _openFilters,
                 tooltip: _query.hasActiveFilters
-                    ? 'Фильтры: выбраны'
-                    : 'Фильтры',
+                    ? context.l10n.filtersSelected
+                    : context.l10n.filters,
                 icon: Badge(
                   isLabelVisible: _query.hasActiveFilters,
                   child: const Icon(Icons.tune),
@@ -738,7 +735,7 @@ class _WardrobeItemCard extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      label: 'Открыть вещь: ${item.name}',
+      label: context.l10n.openItemSemantics(item.name),
       child: GlassCard(
         key: Key('wardrobe-item-${item.id}'),
         useBlur: false,
@@ -765,7 +762,7 @@ class _WardrobeItemCard extends StatelessWidget {
                       : PhotoPreview(
                           key: Key('wardrobe-photo-${item.id}'),
                           path: photoPath,
-                          semanticLabel: 'Фото: ${item.name}',
+                          semanticLabel: context.l10n.photoSemantics(item.name),
                         ),
                 ),
                 Padding(
@@ -810,10 +807,13 @@ class _EmptyState extends StatelessWidget {
               color: AppColors.border,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Гардероб пока пуст', style: theme.textTheme.titleMedium),
+            Text(
+              context.l10n.wardrobeEmptyTitle,
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Добавьте первую вещь по фото, и приложение начнёт подбирать образы.',
+              context.l10n.wardrobeEmptyBody,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -824,7 +824,7 @@ class _EmptyState extends StatelessWidget {
               key: const Key('wardrobe-empty-add'),
               onPressed: onAdd,
               icon: const Icon(Icons.add),
-              label: const Text('Добавить вещь'),
+              label: Text(context.l10n.addItemButton),
             ),
           ],
         ),
@@ -854,10 +854,13 @@ class _NoResultsState extends StatelessWidget {
               color: AppColors.textMuted,
             ),
             const SizedBox(height: AppSpacing.lg),
-            Text('Ничего не найдено', style: theme.textTheme.titleMedium),
+            Text(
+              context.l10n.nothingFound,
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Измените запрос или сбросьте фильтры.',
+              context.l10n.nothingFoundBody,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -867,7 +870,7 @@ class _NoResultsState extends StatelessWidget {
             OutlinedButton(
               key: const Key('wardrobe-reset-filters'),
               onPressed: onReset,
-              child: const Text('Сбросить'),
+              child: Text(context.l10n.reset),
             ),
           ],
         ),
@@ -898,12 +901,12 @@ class _ErrorState extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              'Не удалось загрузить гардероб',
+              context.l10n.errorLoadWardrobe,
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Попробуйте ещё раз.',
+              context.l10n.tryAgain,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.textMuted,
               ),
@@ -913,7 +916,7 @@ class _ErrorState extends StatelessWidget {
             OutlinedButton(
               key: const Key('wardrobe-retry'),
               onPressed: onRetry,
-              child: const Text('Повторить'),
+              child: Text(context.l10n.retry),
             ),
           ],
         ),

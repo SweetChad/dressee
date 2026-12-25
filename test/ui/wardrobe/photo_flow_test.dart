@@ -160,7 +160,7 @@ void main() {
       saved.map((item) => item.name),
       containsAll(<String>['Белая рубашка', 'Синие джинсы']),
     );
-    expect(find.text('Добавлено 2 вещей'), findsOneWidget);
+    expect(find.text('Добавлено 2 вещи'), findsOneWidget);
     expect(find.byKey(const Key('wardrobe-list')), findsOneWidget);
   });
 

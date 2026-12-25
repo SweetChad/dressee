@@ -1,3 +1,5 @@
+import 'package:dressee/l10n/l10n.dart';
+
 /// Minimal key/value persistence used by the local repositories.
 ///
 /// Implementations may be backed by memory, files or a browser store; the
@@ -39,19 +41,16 @@ class LocalStorageReadOnlyException implements Exception {
   final String key;
 
   @override
-  String toString() =>
-      'Данные в хранилище ($key) не читаются. Репозиторий переведён в режим '
-      '«только чтение»: сохранение и удаление отключены, файл не изменяется.';
+  String toString() => appStrings.storageReadOnlyError(key);
 }
 
 /// Returns a user-facing local storage error message for [error].
 String storageErrorMessage(Object error, String fallback) {
   if (error is StorageQuotaException) {
-    return 'Недостаточно места в браузере. Удалите лишние фото и сделайте '
-        'резервную копию.';
+    return appStrings.storageQuotaError;
   }
   if (error is StorageUnavailableException) {
-    return 'Хранилище браузера недоступно. Проверьте настройки приватности.';
+    return appStrings.storageUnavailableError;
   }
   return fallback;
 }

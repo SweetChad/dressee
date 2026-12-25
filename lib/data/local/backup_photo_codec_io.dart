@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dressee/l10n/l10n.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'backup_service.dart';
@@ -30,7 +31,7 @@ class _IoPhotoBackupCodec implements PhotoBackupCodec {
       r'^data:([^;,]+);base64,(.*)$',
       dotAll: true,
     ).firstMatch(embedded);
-    if (match == null) throw const FormatException('Неверный формат фото');
+    if (match == null) throw FormatException(appStrings.photoFormatInvalid);
     final extension = switch (match.group(1)) {
       'image/png' => '.png',
       'image/gif' => '.gif',

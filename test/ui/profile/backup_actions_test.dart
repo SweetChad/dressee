@@ -130,7 +130,7 @@ void main() {
     final items = await LocalWardrobeRepository(storage: targetStorage).getAll();
     expect(items, hasLength(1));
     expect(items.single.name, 'Рубашка');
-    expect(find.text('Импортировано: 1 вещей, 0 образов'), findsOneWidget);
+    expect(find.text('Импортировано: 1 вещь, 0 образов'), findsOneWidget);
   });
 
   testWidgets('rejects a file from another format without a confirmation dialog',

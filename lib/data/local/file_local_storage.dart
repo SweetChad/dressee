@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:dressee/l10n/l10n.dart';
+
 import 'local_storage.dart';
 
 /// A [LocalStorage] that stores every value in its own JSON file.
@@ -107,15 +109,15 @@ class FileLocalStorage
   Future<Map<String, dynamic>> _readImportSnapshot() async {
     final content = await _readIfPresent(_importSnapshotFile);
     if (content == null) {
-      throw StateError('Снимок импорта не найден');
+      throw StateError(appStrings.fileImportSnapshotMissing);
     }
     final decoded = jsonDecode(content);
     if (decoded is! Map) {
-      throw const FormatException('Снимок импорта повреждён');
+      throw FormatException(appStrings.fileImportSnapshotCorrupt);
     }
     final journal = Map<String, dynamic>.from(decoded);
     if (journal['status'] is! String || journal['values'] is! Map) {
-      throw const FormatException('Снимок импорта повреждён');
+      throw FormatException(appStrings.fileImportSnapshotCorrupt);
     }
     return journal;
   }
@@ -128,7 +130,7 @@ class FileLocalStorage
     for (final entry in raw.entries) {
       if (entry.key is! String ||
           (entry.value != null && entry.value is! String)) {
-        throw const FormatException('Снимок импорта повреждён');
+        throw FormatException(appStrings.fileImportSnapshotCorrupt);
       }
       values[entry.key as String] = entry.value as String?;
     }

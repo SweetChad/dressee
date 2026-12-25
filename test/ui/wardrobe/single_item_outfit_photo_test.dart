@@ -48,7 +48,7 @@ void main() {
 
       final saved = await repository.getAll();
       expect(saved, hasLength(2));
-      expect(find.text('Добавлено 2 вещей'), findsOneWidget);
+      expect(find.text('Добавлено 2 вещи'), findsOneWidget);
     },
   );
 }

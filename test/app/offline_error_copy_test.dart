@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:dressee/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -7,7 +8,9 @@ void main() {
     final files = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
-        .where((file) => file.path.endsWith('.dart'))
+        .where(
+          (file) => file.path.endsWith('.dart') || file.path.endsWith('.arb'),
+        )
         .toList(growable: false);
 
     expect(files, isNotEmpty);
@@ -20,6 +23,7 @@ void main() {
       );
     }
 
+    expect(appStrings.tryAgain, 'Попробуйте ещё раз.');
     for (final path in <String>[
       'lib/ui/looks/looks_screen.dart',
       'lib/ui/profile/profile_screen.dart',
@@ -27,7 +31,7 @@ void main() {
     ]) {
       expect(
         File(path).readAsStringSync(),
-        contains('Попробуйте ещё раз.'),
+        contains('context.l10n.tryAgain'),
         reason: '$path should keep a friendly retry hint',
       );
     }

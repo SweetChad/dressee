@@ -2,6 +2,7 @@ import 'package:dressee/data/data.dart';
 import 'package:dressee/data/library/library.dart';
 import 'package:dressee/data/local/local.dart';
 import 'package:dressee/domain/recommendation/recommendation_service.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/backup/backup_file_service.dart';
 import 'package:dressee/services/backup/backup_reminder_policy.dart';
 import 'package:dressee/services/recognition/local_recognition_service.dart';
@@ -180,11 +181,11 @@ class DresseeApp extends StatelessWidget {
 
   Widget _buildApp(BuildContext context) {
     return MaterialApp(
-      title: 'dressee',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
       locale: const Locale('ru'),
-      supportedLocales: const <Locale>[Locale('ru')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       theme: AppTheme.light(),
       home: _RootShell(
         wardrobe: wardrobe,
@@ -252,21 +253,25 @@ class _RootShellState extends State<_RootShell> {
   static const int _addDestinationIndex = 4;
   final ValueNotifier<int> _addItemTrigger = ValueNotifier<int>(0);
   final ValueNotifier<int> _refreshLooksTrigger = ValueNotifier<int>(0);
-  static const List<LowerMenuAction> _menuActions = <LowerMenuAction>[
-    LowerMenuAction(id: 'add-item', label: 'Добавить вещь', icon: Icons.add),
+  List<LowerMenuAction> get _menuActions => <LowerMenuAction>[
+    LowerMenuAction(
+      id: 'add-item',
+      label: appStrings.menuAddItem,
+      icon: Icons.add,
+    ),
     LowerMenuAction(
       id: 'refresh-looks',
-      label: 'Обновить образы',
+      label: appStrings.menuRefreshLooks,
       icon: Icons.auto_awesome,
     ),
     LowerMenuAction(
       id: 'evaluate-look',
-      label: 'Оценить образ',
+      label: appStrings.menuEvaluateLook,
       icon: Icons.grade_outlined,
     ),
     LowerMenuAction(
       id: 'backup',
-      label: 'Резервная копия',
+      label: appStrings.menuBackup,
       icon: Icons.backup_outlined,
     ),
   ];
@@ -284,7 +289,7 @@ class _RootShellState extends State<_RootShell> {
     final storage = widget.storage;
     if (storage is FallbackInMemoryLocalStorage) {
       widget.errorLog.record(
-        'Локальное хранилище недоступно: данные не сохраняются',
+        appStrings.storageUnavailableLog,
         details: storage.reason,
       );
     }
@@ -407,7 +412,7 @@ class _RootShellState extends State<_RootShell> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Данные восстановлены из копии')),
+        SnackBar(content: Text(context.l10n.dataRestoredFromBackup)),
       );
     });
     WidgetsBinding.instance.scheduleFrame();
@@ -428,11 +433,8 @@ class _RootShellState extends State<_RootShell> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Данные созданы более новой версией приложения. '
-            'Обновите приложение.',
-          ),
+        SnackBar(
+          content: Text(context.l10n.dataFromNewerVersion),
         ),
       );
     });
@@ -546,32 +548,32 @@ class _RootShellState extends State<_RootShell> {
             });
             _refreshBackupReminder();
           },
-          destinations: const [
+          destinations: [
             NavigationDestination(
-              icon: Icon(Icons.checkroom_outlined),
-              selectedIcon: Icon(Icons.checkroom),
-              label: 'Гардероб',
+              icon: const Icon(Icons.checkroom_outlined),
+              selectedIcon: const Icon(Icons.checkroom),
+              label: context.l10n.tabWardrobe,
             ),
             NavigationDestination(
-              icon: Icon(Icons.auto_awesome_outlined),
-              selectedIcon: Icon(Icons.auto_awesome),
-              label: 'Образы',
+              icon: const Icon(Icons.auto_awesome_outlined),
+              selectedIcon: const Icon(Icons.auto_awesome),
+              label: context.l10n.tabLooks,
             ),
             NavigationDestination(
-              icon: Icon(Icons.grade_outlined),
-              selectedIcon: Icon(Icons.grade),
-              label: 'Оценка',
+              icon: const Icon(Icons.grade_outlined),
+              selectedIcon: const Icon(Icons.grade),
+              label: context.l10n.tabEvaluation,
             ),
             NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Профиль',
+              icon: const Icon(Icons.person_outline),
+              selectedIcon: const Icon(Icons.person),
+              label: context.l10n.tabProfile,
             ),
             NavigationDestination(
-              key: Key('lower-menu-button'),
-              icon: Icon(Icons.add_circle_outline),
-              selectedIcon: Icon(Icons.close),
-              label: 'Добавить',
+              key: const Key('lower-menu-button'),
+              icon: const Icon(Icons.add_circle_outline),
+              selectedIcon: const Icon(Icons.close),
+              label: context.l10n.actionAdd,
             ),
           ],
         ),

@@ -2,6 +2,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
@@ -131,7 +132,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
         if (!mounted) {
           return;
         }
-        setState(() => _photoError = 'Не удалось сохранить фото');
+        setState(
+          () => _photoError = context.l10n.errorSavePhoto,
+        );
         return;
       }
       if (!mounted) {
@@ -174,7 +177,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
         return;
       }
       setState(() {
-        _recognitionError = 'Не удалось определить цвет';
+        _recognitionError = context.l10n.errorDetectColor;
       });
     } finally {
       if (mounted) {
@@ -215,10 +218,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
     final name = _nameController.text.trim();
     final colors = parseHexColors(_colorController.text);
 
-    final nameError = name.isEmpty ? 'Укажите название' : null;
-    final categoryError = _category == null ? 'Выберите категорию' : null;
-    final colorError = colors == null ? 'Формат: #RRGGBB' : null;
-    final photoError = _photoPath == null ? 'Добавьте фото' : null;
+    final nameError = name.isEmpty ? context.l10n.errorNameRequired : null;
+    final categoryError =
+        _category == null ? context.l10n.errorCategoryRequired : null;
+    final colorError = colors == null ? context.l10n.errorColorFormat : null;
+    final photoError = _photoPath == null ? context.l10n.errorPhotoRequired : null;
 
     if (nameError != null ||
         categoryError != null ||
@@ -250,7 +254,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
         tags: _parseTags(_tagsController.text),
       );
     } on ArgumentError {
-      setState(() => _colorError = 'Формат: #RRGGBB');
+      setState(
+        () => _colorError = context.l10n.errorColorFormat,
+      );
       return;
     }
 
@@ -298,7 +304,9 @@ class _AddItemSheetState extends State<AddItemSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
                       Text(
-                        isEditing ? 'Редактировать вещь' : 'Новая вещь',
+                        isEditing
+                            ? context.l10n.editItemTitle
+                            : context.l10n.newItemTitle,
                         style: theme.textTheme.headlineSmall,
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -312,7 +320,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                             child: PhotoPreview(
                               key: const Key('add-item-photo-preview'),
                               path: _photoPath!,
-                              semanticLabel: 'Фото вещи',
+                              semanticLabel: context.l10n.itemPhotoSemantics,
                             ),
                           ),
                         ),
@@ -338,8 +346,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                                   : const Icon(Icons.photo_camera_outlined),
                               label: Text(
                                 _recognizing
-                                    ? 'Определяем цвет…'
-                                    : 'Определить цвет',
+                                    ? context.l10n.detectingColor
+                                    : context.l10n.detectColor,
                               ),
                             ),
                           ),
@@ -349,7 +357,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                             onPressed: _recognizing
                                 ? null
                                 : () => _pickAndRecognize(_cameraPicker),
-                            tooltip: 'Сделать фото',
+                            tooltip: context.l10n.takePhotoTooltip,
                             icon: const Icon(Icons.camera_alt_outlined),
                           ),
                         ],
@@ -377,7 +385,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Фото сохранено — заполните поля вручную.',
+                          context.l10n.photoSavedFillManually,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: AppColors.textMuted,
                           ),
@@ -390,8 +398,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         controller: _nameController,
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
-                          labelText: 'Название',
-                          hintText: 'Например, белая рубашка',
+                          labelText: context.l10n.fieldName,
+                          hintText: context.l10n.nameHintExample,
                           errorText: _nameError,
                         ),
                       ),
@@ -402,10 +410,10 @@ class _AddItemSheetState extends State<AddItemSheet> {
                           key: _categoryFieldKey,
                           initialValue: _category,
                           decoration: InputDecoration(
-                            labelText: 'Категория',
+                            labelText: context.l10n.fieldCategory,
                             errorText: _categoryError,
                           ),
-                          hint: const Text('Выберите категорию'),
+                          hint: Text(context.l10n.chooseCategoryHint),
                           items: ItemCategory.values
                               .map(
                                   (category) => DropdownMenuItem<ItemCategory>(
@@ -430,8 +438,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         controller: _colorController,
                         onChanged: _onColorChanged,
                         decoration: InputDecoration(
-                          labelText: 'Цвета',
-                          hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
+                          labelText: context.l10n.fieldColors,
+                          hintText: context.l10n.colorsHint,
                           errorText: _colorError,
                         ),
                       ),
@@ -450,8 +458,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         child: DropdownButtonFormField<Pattern>(
                           key: _patternFieldKey,
                           initialValue: _pattern,
-                            decoration: const InputDecoration(
-                              labelText: 'Узор',
+                            decoration: InputDecoration(
+                              labelText: context.l10n.fieldPattern,
                             ),
                           items: Pattern.values
                               .map(
@@ -473,8 +481,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         key: const Key('add-item-formality'),
                         child: DropdownButtonFormField<Formality>(
                           initialValue: _formality,
-                          decoration: const InputDecoration(
-                            labelText: 'Формальность',
+                          decoration: InputDecoration(
+                            labelText: context.l10n.fieldFormality,
                           ),
                           items: Formality.values
                               .map(
@@ -492,7 +500,10 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      Text('Сезоны', style: theme.textTheme.labelLarge),
+                      Text(
+                        context.l10n.seasonsLabel,
+                        style: theme.textTheme.labelLarge,
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
                         spacing: AppSpacing.sm,
@@ -511,15 +522,14 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       TextField(
                         key: const Key('add-item-tags'),
                         controller: _tagsController,
-                        decoration: const InputDecoration(
-                          labelText: 'Теги',
-                          hintText: 'через запятую',
+                        decoration: InputDecoration(
+                          labelText: context.l10n.fieldTags,
+                          hintText: context.l10n.tagsHint,
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Цвет определится по фото, а категорию, название и '
-                        'остальные поля выберите и заполните сами.',
+                        context.l10n.colorManualHint,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColors.textMuted,
                         ),
@@ -542,7 +552,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       child: OutlinedButton(
                         key: const Key('add-item-cancel'),
                         onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Отмена'),
+                        child: Text(context.l10n.cancel),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -550,7 +560,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       child: ElevatedButton(
                         key: const Key('add-item-save'),
                         onPressed: _save,
-                        child: const Text('Сохранить'),
+                        child: Text(context.l10n.save),
                       ),
                     ),
                   ],

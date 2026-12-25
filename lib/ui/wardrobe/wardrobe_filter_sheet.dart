@@ -1,6 +1,7 @@
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/wardrobe/wardrobe_query.dart';
+import 'package:dressee/l10n/l10n.dart';
 import 'package:dressee/ui/common/labels.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
 import 'package:dressee/ui/theme/app_spacing.dart';
@@ -94,9 +95,15 @@ class _WardrobeFilterSheetState extends State<WardrobeFilterSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      Text('Фильтры', style: theme.textTheme.headlineSmall),
+                      Text(
+                        context.l10n.filters,
+                        style: theme.textTheme.headlineSmall,
+                      ),
                       const SizedBox(height: AppSpacing.md),
-                      Text('Категория', style: theme.textTheme.titleSmall),
+                      Text(
+                        context.l10n.fieldCategory,
+                        style: theme.textTheme.titleSmall,
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
                         spacing: AppSpacing.sm,
@@ -114,7 +121,10 @@ class _WardrobeFilterSheetState extends State<WardrobeFilterSheet> {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
-                      Text('Сезон', style: theme.textTheme.titleSmall),
+                      Text(
+                        context.l10n.contextSeason,
+                        style: theme.textTheme.titleSmall,
+                      ),
                       const SizedBox(height: AppSpacing.sm),
                       Wrap(
                         spacing: AppSpacing.sm,
@@ -131,7 +141,10 @@ class _WardrobeFilterSheetState extends State<WardrobeFilterSheet> {
                       ),
                       if (_colors.isNotEmpty) ...<Widget>[
                         const SizedBox(height: AppSpacing.lg),
-                        Text('Цвет', style: theme.textTheme.titleSmall),
+                        Text(
+                          context.l10n.filterColor,
+                          style: theme.textTheme.titleSmall,
+                        ),
                         const SizedBox(height: AppSpacing.sm),
                         Wrap(
                           spacing: AppSpacing.sm,
@@ -165,7 +178,7 @@ class _WardrobeFilterSheetState extends State<WardrobeFilterSheet> {
                       child: OutlinedButton(
                         key: const Key('wardrobe-filter-reset'),
                         onPressed: _reset,
-                        child: const Text('Сбросить'),
+                        child: Text(context.l10n.reset),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.md),
@@ -173,7 +186,7 @@ class _WardrobeFilterSheetState extends State<WardrobeFilterSheet> {
                       child: ElevatedButton(
                         key: const Key('wardrobe-filter-apply'),
                         onPressed: _apply,
-                        child: const Text('Показать'),
+                        child: Text(context.l10n.show),
                       ),
                     ),
                   ],

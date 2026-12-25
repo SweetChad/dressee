@@ -1,3 +1,5 @@
+import 'package:dressee/l10n/l10n.dart';
+
 import '../models/models.dart';
 import 'style_rule.dart';
 
@@ -15,62 +17,62 @@ const Set<String> _neutralColors = {
 String _seasonGenitive(Season season) {
   switch (season) {
     case Season.winter:
-      return 'зимы';
+      return appStrings.seasonWinterGenitive;
     case Season.spring:
-      return 'весны';
+      return appStrings.seasonSpringGenitive;
     case Season.summer:
-      return 'лета';
+      return appStrings.seasonSummerGenitive;
     case Season.autumn:
-      return 'осени';
+      return appStrings.seasonAutumnGenitive;
   }
 }
 
 String _weatherLabel(Weather weather) {
   switch (weather) {
     case Weather.sunny:
-      return 'солнечно';
+      return appStrings.weatherSunnyLower;
     case Weather.cloudy:
-      return 'облачно';
+      return appStrings.weatherCloudyLower;
     case Weather.rain:
-      return 'дождь';
+      return appStrings.weatherRainLower;
     case Weather.snow:
-      return 'снег';
+      return appStrings.weatherSnowLower;
     case Weather.hot:
-      return 'жарко';
+      return appStrings.weatherHotLower;
     case Weather.cold:
-      return 'холодно';
+      return appStrings.weatherColdLower;
   }
 }
 
 String _formalityLabel(Formality formality) {
   switch (formality) {
     case Formality.sport:
-      return 'спортивный';
+      return appStrings.formalitySportLower;
     case Formality.casual:
-      return 'повседневный';
+      return appStrings.formalityCasualLower;
     case Formality.smartCasual:
-      return 'смарт-кэжуал';
+      return appStrings.formalitySmartCasualLower;
     case Formality.business:
-      return 'деловой';
+      return appStrings.formalityBusinessLower;
     case Formality.formal:
-      return 'формальный';
+      return appStrings.formalityFormalLower;
   }
 }
 
 String occasionLabel(Occasion occasion) {
   switch (occasion) {
     case Occasion.everyday:
-      return 'Повседневный';
+      return appStrings.occasionEveryday;
     case Occasion.work:
-      return 'Работа';
+      return appStrings.occasionWork;
     case Occasion.date:
-      return 'Свидание';
+      return appStrings.occasionDate;
     case Occasion.sport:
-      return 'Спорт';
+      return appStrings.occasionSport;
     case Occasion.evening:
-      return 'Вечерний выход';
+      return appStrings.occasionEvening;
     case Occasion.travel:
-      return 'Поездка';
+      return appStrings.occasionTravel;
   }
 }
 
@@ -90,10 +92,10 @@ class CompletenessRule implements StyleRule {
 
     final missing = <String>[];
     if (!hasDress && !(hasTop && hasBottom)) {
-      missing.add('верх и низ или платье');
+      missing.add(appStrings.ruleMissingTopBottom);
     }
     if (!hasShoes) {
-      missing.add('обувь');
+      missing.add(appStrings.ruleMissingShoes);
     }
 
     if (missing.isEmpty) {
@@ -102,7 +104,9 @@ class CompletenessRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.error,
-      message: 'Образ неполный: не хватает ${missing.join(' и ')}.',
+      message: appStrings.ruleIncomplete(
+        missing.join(appStrings.ruleMissingJoin),
+      ),
     );
   }
 }
@@ -136,10 +140,10 @@ class FormalityRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.error,
-      message:
-          'Слишком разный уровень формальности: от '
-          '«${_formalityLabel(Formality.values[lowest])}» до '
-          '«${_formalityLabel(Formality.values[highest])}».',
+      message: appStrings.ruleFormalityMix(
+        _formalityLabel(Formality.values[lowest]),
+        _formalityLabel(Formality.values[highest]),
+      ),
     );
   }
 }
@@ -162,9 +166,7 @@ class PatternRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.warning,
-      message:
-          'Слишком много узоров (${patterned.length}). Оставьте не больше '
-          'одного узорчатого элемента.',
+      message: appStrings.rulePatternTooMany(patterned.length),
     );
   }
 }
@@ -204,9 +206,7 @@ class ColorRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.warning,
-      message:
-          'Слишком много акцентных цветов (${clusters.length}). Используйте '
-          'не больше двух цветов, кроме нейтральных.',
+      message: appStrings.ruleColorTooMany(clusters.length),
     );
   }
 }
@@ -293,8 +293,10 @@ class SeasonRule implements StyleRule {
       severity: RuleSeverity.warning,
       message: names
           .map(
-            (name) =>
-                '«$name» не подходит для ${_seasonGenitive(context.season)}',
+            (name) => appStrings.ruleSeasonMismatch(
+              name,
+              _seasonGenitive(context.season),
+            ),
           )
           .join('\n'),
     );
@@ -322,9 +324,9 @@ class WeatherRule implements StyleRule {
           return RuleViolation(
             ruleId: id,
             severity: RuleSeverity.warning,
-            message:
-                'Для погоды «${_weatherLabel(context.weather)}» нужна верхняя '
-                'одежда.',
+            message: appStrings.ruleWeatherNeedsOuterwear(
+              _weatherLabel(context.weather),
+            ),
           );
         }
       case Weather.hot:
@@ -332,7 +334,7 @@ class WeatherRule implements StyleRule {
           return RuleViolation(
             ruleId: id,
             severity: RuleSeverity.warning,
-            message: 'Жарко для верхней одежды.',
+            message: appStrings.ruleHotOuterwear,
           );
         }
       case Weather.sunny:
@@ -370,9 +372,10 @@ class OccasionRule implements StyleRule {
     return RuleViolation(
       ruleId: id,
       severity: RuleSeverity.warning,
-      message:
-          'Не подходит для повода «${occasionLabel(context.occasion)}»: '
-          '$details.',
+      message: appStrings.ruleOccasionMismatch(
+        occasionLabel(context.occasion),
+        details,
+      ),
     );
   }
 

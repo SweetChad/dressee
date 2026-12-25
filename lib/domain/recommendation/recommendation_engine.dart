@@ -4,6 +4,7 @@ import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/rules/rules.dart';
 import 'package:dressee/domain/rules/style_engine.dart';
 import 'package:dressee/domain/rules/style_rule.dart';
+import 'package:dressee/l10n/l10n.dart';
 
 import 'outfit_feedback.dart';
 import 'recommendation.dart';
@@ -167,19 +168,21 @@ class RecommendationEngine {
     final reasons = <String>[...evaluation.messages];
     final contributions = <StyleContribution>[...evaluation.contributions];
     if (context.occasion != Occasion.everyday && occasionViolation == null) {
-      final reason = 'Подходит для повода «${occasionLabel(context.occasion)}».';
+      final reason = appStrings.reasonOccasionFit(
+        occasionLabel(context.occasion),
+      );
       reasons.add(reason);
       contributions.add(StyleContribution(text: reason, delta: 0));
     }
     switch (weights.verdictFor(key)) {
       case OutfitVerdict.like:
-        const reason = 'Вы отметили этот образ как подходящий.';
+        final reason = appStrings.reasonLikedOutfit;
         reasons.add(reason);
         contributions.add(
           StyleContribution(text: reason, delta: preferenceDelta),
         );
       case OutfitVerdict.dislike:
-        const reason = 'Вы отметили этот образ как неподходящий.';
+        final reason = appStrings.reasonDislikedOutfit;
         reasons.add(reason);
         contributions.add(
           StyleContribution(text: reason, delta: preferenceDelta),
@@ -187,8 +190,8 @@ class RecommendationEngine {
       case null:
         if (preferenceDelta != 0) {
           final reason = preferenceDelta > 0
-              ? 'Похожие вещи вам нравились.'
-              : 'Похожие вещи вам не нравились.';
+              ? appStrings.reasonSimilarLiked
+              : appStrings.reasonSimilarDisliked;
           reasons.add(reason);
           contributions.add(
             StyleContribution(text: reason, delta: preferenceDelta),

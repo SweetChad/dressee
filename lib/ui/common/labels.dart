@@ -1,86 +1,87 @@
 import 'package:dressee/domain/models/models.dart';
+import 'package:dressee/l10n/l10n.dart';
 
 /// Russian labels for [ItemCategory] used across the wardrobe UI.
-const Map<ItemCategory, String> itemCategoryLabels = <ItemCategory, String>{
-  ItemCategory.top: 'Верх',
-  ItemCategory.bottom: 'Низ',
-  ItemCategory.dress: 'Платье',
-  ItemCategory.outerwear: 'Верхняя одежда',
-  ItemCategory.shoes: 'Обувь',
-  ItemCategory.accessory: 'Аксессуар',
-  ItemCategory.bag: 'Сумка',
-  ItemCategory.headwear: 'Головной убор',
-  ItemCategory.other: 'Другое',
-};
+final Map<ItemCategory, String> itemCategoryLabels = Map.unmodifiable(<ItemCategory, String>{
+  ItemCategory.top: appStrings.itemCategoryTop,
+  ItemCategory.bottom: appStrings.itemCategoryBottom,
+  ItemCategory.dress: appStrings.itemCategoryDress,
+  ItemCategory.outerwear: appStrings.itemCategoryOuterwear,
+  ItemCategory.shoes: appStrings.itemCategoryShoes,
+  ItemCategory.accessory: appStrings.itemCategoryAccessory,
+  ItemCategory.bag: appStrings.itemCategoryBag,
+  ItemCategory.headwear: appStrings.itemCategoryHeadwear,
+  ItemCategory.other: appStrings.itemCategoryOther,
+});
 
 String itemCategoryLabel(ItemCategory category) =>
     itemCategoryLabels[category] ?? category.name;
 
 /// Russian labels for [Pattern] used across the wardrobe UI.
-const Map<Pattern, String> patternLabels = <Pattern, String>{
-  Pattern.solid: 'Однотонный',
-  Pattern.striped: 'Полоска',
-  Pattern.checkered: 'Клетка',
-  Pattern.floral: 'Цветочный',
-  Pattern.graphic: 'Графика',
-  Pattern.other: 'Другой',
-};
+final Map<Pattern, String> patternLabels = Map.unmodifiable(<Pattern, String>{
+  Pattern.solid: appStrings.patternSolid,
+  Pattern.striped: appStrings.patternStriped,
+  Pattern.checkered: appStrings.patternCheckered,
+  Pattern.floral: appStrings.patternFloral,
+  Pattern.graphic: appStrings.patternGraphic,
+  Pattern.other: appStrings.patternOther,
+});
 
 String patternLabel(Pattern pattern) => patternLabels[pattern] ?? pattern.name;
 
 /// Russian labels for [Season] used across the UI.
-const Map<Season, String> seasonLabels = <Season, String>{
-  Season.winter: 'Зима',
-  Season.spring: 'Весна',
-  Season.summer: 'Лето',
-  Season.autumn: 'Осень',
-};
+final Map<Season, String> seasonLabels = Map.unmodifiable(<Season, String>{
+  Season.winter: appStrings.seasonWinter,
+  Season.spring: appStrings.seasonSpring,
+  Season.summer: appStrings.seasonSummer,
+  Season.autumn: appStrings.seasonAutumn,
+});
 
 String seasonLabel(Season season) => seasonLabels[season] ?? season.name;
 
 /// Russian labels for [Weather] used across the UI.
-const Map<Weather, String> weatherLabels = <Weather, String>{
-  Weather.sunny: 'Солнечно',
-  Weather.cloudy: 'Облачно',
-  Weather.rain: 'Дождь',
-  Weather.snow: 'Снег',
-  Weather.hot: 'Жарко',
-  Weather.cold: 'Холодно',
-};
+final Map<Weather, String> weatherLabels = Map.unmodifiable(<Weather, String>{
+  Weather.sunny: appStrings.weatherSunny,
+  Weather.cloudy: appStrings.weatherCloudy,
+  Weather.rain: appStrings.weatherRain,
+  Weather.snow: appStrings.weatherSnow,
+  Weather.hot: appStrings.weatherHot,
+  Weather.cold: appStrings.weatherCold,
+});
 
 String weatherLabel(Weather weather) => weatherLabels[weather] ?? weather.name;
 
 /// Russian labels for [DayPart] used across the UI.
-const Map<DayPart, String> dayPartLabels = <DayPart, String>{
-  DayPart.morning: 'Утро',
-  DayPart.day: 'День',
-  DayPart.evening: 'Вечер',
-  DayPart.night: 'Ночь',
-};
+final Map<DayPart, String> dayPartLabels = Map.unmodifiable(<DayPart, String>{
+  DayPart.morning: appStrings.dayPartMorning,
+  DayPart.day: appStrings.dayPartDay,
+  DayPart.evening: appStrings.dayPartEvening,
+  DayPart.night: appStrings.dayPartNight,
+});
 
 String dayPartLabel(DayPart dayPart) => dayPartLabels[dayPart] ?? dayPart.name;
 
 /// Russian labels for [Occasion] used across the UI.
-const Map<Occasion, String> occasionLabels = <Occasion, String>{
-  Occasion.everyday: 'Повседневный',
-  Occasion.work: 'Работа',
-  Occasion.date: 'Свидание',
-  Occasion.sport: 'Спорт',
-  Occasion.evening: 'Вечерний выход',
-  Occasion.travel: 'Поездка',
-};
+final Map<Occasion, String> occasionLabels = Map.unmodifiable(<Occasion, String>{
+  Occasion.everyday: appStrings.occasionEveryday,
+  Occasion.work: appStrings.occasionWork,
+  Occasion.date: appStrings.occasionDate,
+  Occasion.sport: appStrings.occasionSport,
+  Occasion.evening: appStrings.occasionEvening,
+  Occasion.travel: appStrings.occasionTravel,
+});
 
 String occasionLabel(Occasion occasion) =>
     occasionLabels[occasion] ?? occasion.name;
 
 /// Russian labels for [Formality] used across the wardrobe UI.
-const Map<Formality, String> formalityLabels = <Formality, String>{
-  Formality.sport: 'Спортивный',
-  Formality.casual: 'Повседневный',
-  Formality.smartCasual: 'Смарт-кэжуал',
-  Formality.business: 'Деловой',
-  Formality.formal: 'Торжественный',
-};
+final Map<Formality, String> formalityLabels = Map.unmodifiable(<Formality, String>{
+  Formality.sport: appStrings.formalitySport,
+  Formality.casual: appStrings.formalityCasual,
+  Formality.smartCasual: appStrings.formalitySmartCasual,
+  Formality.business: appStrings.formalityBusiness,
+  Formality.formal: appStrings.formalityFormal,
+});
 
 String formalityLabel(Formality formality) =>
     formalityLabels[formality] ?? formality.name;
