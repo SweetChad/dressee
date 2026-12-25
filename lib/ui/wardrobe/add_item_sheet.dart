@@ -2,6 +2,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/labels.dart';
+import 'color_candidate_choices.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
@@ -24,6 +26,7 @@ class AddItemSheet extends StatefulWidget {
     this.photoPicker,
     this.cameraPicker,
     this.photoStorage,
+    this.useLabColors = kLabColorDetectionEnabled,
   });
 
   /// Existing item to edit; `null` creates a new item.
@@ -40,6 +43,9 @@ class AddItemSheet extends StatefulWidget {
 
   /// Durable storage for picked photos; defaults to passthrough.
   final PhotoStorage? photoStorage;
+
+  /// Whether to show detected colors as selectable Lab-named candidates.
+  final bool useLabColors;
 
   @override
   State<AddItemSheet> createState() => _AddItemSheetState();
@@ -76,6 +82,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
   String? _photoError;
   String? _recognitionError;
   bool _recognizing = false;
+  List<String> _colorCandidates = const <String>[];
+  String? _selectedColorCandidate;
 
   @override
   void initState() {
@@ -131,7 +139,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
       }
       // Keep the picked photo even if recognition fails, so the user can
       // still save the item manually.
-      setState(() => _photoPath = path);
+      setState(() {
+        _photoPath = path;
+        _colorCandidates = const <String>[];
+        _selectedColorCandidate = null;
+      });
       final result = await _recognition.recognizeItem(pickedPath);
       final primary = result.primary;
       if (primary == null) {
@@ -143,7 +155,18 @@ class _AddItemSheetState extends State<AddItemSheet> {
       // Only colors are genuinely read from the photo. Category, name and
       // pattern stay manual so the UI never pretends to recognize them.
       setState(() {
-        _colorController.text = primary.colors.join(', ');
+        if (widget.useLabColors) {
+          final candidates = primary.colors
+              .take(3)
+              .toList(growable: false);
+          _colorCandidates = candidates;
+          _selectedColorCandidate = candidates.first;
+          _colorController.text = candidates.first;
+        } else {
+          _colorCandidates = const <String>[];
+          _selectedColorCandidate = null;
+          _colorController.text = primary.colors.join(', ');
+        }
         _colorError = null;
       });
     } on Object catch (_) {
@@ -158,6 +181,26 @@ class _AddItemSheetState extends State<AddItemSheet> {
         setState(() => _recognizing = false);
       }
     }
+  }
+
+  void _selectColorCandidate(String hex) {
+    setState(() {
+      _selectedColorCandidate = hex;
+      _colorController.text = hex;
+      _colorError = null;
+    });
+  }
+
+  void _onColorChanged(String value) {
+    if (!widget.useLabColors) {
+      return;
+    }
+    final parsed = parseHexColors(value);
+    setState(() {
+      _selectedColorCandidate = parsed != null && parsed.length == 1
+          ? parsed.single
+          : null;
+    });
   }
 
   List<String> _parseTags(String raw) {
@@ -385,12 +428,22 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       TextField(
                         key: const Key('add-item-color'),
                         controller: _colorController,
+                        onChanged: _onColorChanged,
                         decoration: InputDecoration(
                           labelText: 'Цвета',
                           hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
                           errorText: _colorError,
                         ),
                       ),
+                      if (_colorCandidates.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: AppSpacing.sm),
+                        ColorCandidateChoices(
+                          keyPrefix: 'add-item-color-option',
+                          colors: _colorCandidates,
+                          selectedHex: _selectedColorCandidate,
+                          onSelected: _selectColorCandidate,
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.lg),
                       KeyedSubtree(
                         key: const Key('add-item-pattern'),

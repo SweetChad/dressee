@@ -6,6 +6,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
 import 'package:dressee/domain/wardrobe/wardrobe_query.dart';
+import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
@@ -40,6 +41,7 @@ class WardrobeScreen extends StatefulWidget {
     this.hideAddButton = false,
     this.addItemTrigger,
     this.library,
+    this.useLabColors = kLabColorDetectionEnabled,
   });
 
   final WardrobeRepository repository;
@@ -72,6 +74,9 @@ class WardrobeScreen extends StatefulWidget {
   /// Favorites and history that can still reference a photo after its item
   /// is deleted.
   final LibraryRepository? library;
+
+  /// Whether the add sheets show selectable Lab-named color candidates.
+  final bool useLabColors;
 
   @override
   State<WardrobeScreen> createState() => _WardrobeScreenState();
@@ -204,6 +209,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         photoPicker: _photoPicker,
         cameraPicker: _cameraPicker,
         photoStorage: _photoStorage,
+        useLabColors: widget.useLabColors,
       ),
     );
     if (item == null) {
@@ -245,6 +251,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         photoPicker: _photoPicker,
         cameraPicker: _cameraPicker,
         photoStorage: _photoStorage,
+        useLabColors: widget.useLabColors,
       ),
     );
     if (updated == null) {
@@ -264,6 +271,7 @@ class _WardrobeScreenState extends State<WardrobeScreen> {
         recognition: _recognition,
         multiPhotoPicker: _multiPhotoPicker,
         photoStorage: _photoStorage,
+        useLabColors: widget.useLabColors,
       ),
     );
     if (items == null || items.isEmpty) {

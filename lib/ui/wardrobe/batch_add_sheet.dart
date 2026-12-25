@@ -2,6 +2,7 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
+import 'package:dressee/services/recognition/color_detection_flag.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
@@ -10,6 +11,7 @@ import 'package:dressee/ui/theme/glass.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/labels.dart';
+import 'color_candidate_choices.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
 
@@ -21,6 +23,8 @@ class _BatchDraft {
     required this.color,
     required this.category,
     required this.pattern,
+    this.colorCandidates = const <String>[],
+    this.selectedColorCandidate,
   });
 
   final String photoPath;
@@ -29,6 +33,8 @@ class _BatchDraft {
   ItemCategory? category;
   Pattern pattern;
   bool expanded = false;
+  final List<String> colorCandidates;
+  String? selectedColorCandidate;
 }
 
 /// Bottom sheet that adds several wardrobe items from a multi-photo selection.
@@ -42,11 +48,15 @@ class BatchAddSheet extends StatefulWidget {
     required this.recognition,
     required this.multiPhotoPicker,
     required this.photoStorage,
+    this.useLabColors = kLabColorDetectionEnabled,
   });
 
   final RecognitionService recognition;
   final MultiPhotoPicker multiPhotoPicker;
   final PhotoStorage photoStorage;
+
+  /// Whether to show detected colors as selectable Lab-named candidates.
+  final bool useLabColors;
 
   @override
   State<BatchAddSheet> createState() => _BatchAddSheetState();
@@ -125,12 +135,20 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     }
 
     final colors = recognized?.colors ?? const <String>['#1C1B1A'];
+    final candidates = widget.useLabColors
+        ? colors.take(3).toList(growable: false)
+        : const <String>[];
+    final initialColor = widget.useLabColors && candidates.isNotEmpty
+        ? candidates.first
+        : colors.join(', ');
     return _BatchDraft(
       photoPath: photoPath,
       name: TextEditingController(text: 'Вещь $position'),
-      color: TextEditingController(text: colors.join(', ')),
+      color: TextEditingController(text: initialColor),
       category: null,
       pattern: Pattern.solid,
+      colorCandidates: candidates,
+      selectedColorCandidate: candidates.isEmpty ? null : candidates.first,
     );
   }
 
@@ -269,6 +287,18 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                           onPatternChanged: (pattern) => setState(
                             () => _drafts[index].pattern = pattern,
                           ),
+                          onColorSelected: (hex) => setState(() {
+                            _drafts[index]
+                              ..color.text = hex
+                              ..selectedColorCandidate = hex;
+                          }),
+                          onColorChanged: (value) => setState(() {
+                            final parsed = parseHexColors(value);
+                            _drafts[index].selectedColorCandidate =
+                                parsed != null && parsed.length == 1
+                                ? parsed.single
+                                : null;
+                          }),
                         ),
                       ),
                   ],
@@ -318,6 +348,8 @@ class _BatchDraftCard extends StatelessWidget {
     required this.onToggleDetails,
     required this.onCategoryChanged,
     required this.onPatternChanged,
+    required this.onColorSelected,
+    required this.onColorChanged,
   });
 
   final int index;
@@ -326,6 +358,8 @@ class _BatchDraftCard extends StatelessWidget {
   final VoidCallback onToggleDetails;
   final ValueChanged<ItemCategory> onCategoryChanged;
   final ValueChanged<Pattern> onPatternChanged;
+  final ValueChanged<String> onColorSelected;
+  final ValueChanged<String> onColorChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -390,11 +424,21 @@ class _BatchDraftCard extends StatelessWidget {
                     TextField(
                       key: Key('batch-color-$index'),
                       controller: draft.color,
+                      onChanged: onColorChanged,
                       decoration: const InputDecoration(
                         labelText: 'Цвета',
                         hintText: '#RRGGBB или #RRGGBB, #RRGGBB',
                       ),
                     ),
+                    if (draft.colorCandidates.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      ColorCandidateChoices(
+                        keyPrefix: 'batch-color-option-$index',
+                        colors: draft.colorCandidates,
+                        selectedHex: draft.selectedColorCandidate,
+                        onSelected: onColorSelected,
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     DropdownButtonFormField<Pattern>(
                       key: Key('batch-pattern-$index'),

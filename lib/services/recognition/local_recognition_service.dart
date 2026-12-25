@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'color_detection_flag.dart';
 import 'dominant_color_extractor.dart';
 import 'recognition_image_loader.dart';
 import 'recognition_result.dart';
@@ -20,8 +21,13 @@ class LocalRecognitionService implements RecognitionService {
     RecognitionService? fallback,
     DominantColorExtractor? colorExtractor,
     RecognitionBytesLoader? loadBytes,
+    bool? useLabColors,
   }) : _fallback = fallback ?? StubRecognitionService(),
-       _colorExtractor = colorExtractor ?? const DominantColorExtractor(),
+       _colorExtractor =
+           colorExtractor ??
+           DominantColorExtractor(
+             useLab: useLabColors ?? kLabColorDetectionEnabled,
+           ),
        _loadBytes = loadBytes ?? loadRecognitionImageBytes;
 
   static const int _analysisWidth = 64;

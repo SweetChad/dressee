@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:dressee/domain/utils/color_lab.dart';
+
 /// Dominant colors found in an image and the share of the main one.
 class ColorAnalysis {
   ColorAnalysis({required List<String> colors, required this.dominantShare})
@@ -27,6 +29,8 @@ class DominantColorExtractor {
     this.maxColors = 3,
     this.minShare = 0.05,
     this.mergeDistance = 48,
+    this.useLab = false,
+    this.labMergeDistance = 18,
     this.removeBackground = true,
     this.backgroundTolerance = 48,
     this.backgroundMinShare = 0.65,
@@ -34,6 +38,7 @@ class DominantColorExtractor {
   }) : assert(maxColors > 0),
        assert(minShare >= 0 && minShare <= 1),
        assert(mergeDistance >= 0),
+       assert(labMergeDistance >= 0),
        assert(backgroundTolerance >= 0),
        assert(backgroundMinShare > 0 && backgroundMinShare <= 1),
        assert(minForegroundShare >= 0 && minForegroundShare <= 1);
@@ -41,6 +46,12 @@ class DominantColorExtractor {
   final int maxColors;
   final double minShare;
   final double mergeDistance;
+
+  /// Whether to merge clusters by CIE76 Delta E in Lab instead of RGB distance.
+  final bool useLab;
+
+  /// Maximum Lab Delta E treated as the same color when [useLab] is enabled.
+  final double labMergeDistance;
 
   /// Whether to detect and exclude a uniform border-connected background.
   final bool removeBackground;
@@ -125,9 +136,22 @@ class DominantColorExtractor {
       final red = bucket.sumRed / bucket.count;
       final green = bucket.sumGreen / bucket.count;
       final blue = bucket.sumBlue / bucket.count;
+      final bucketLab = useLab
+          ? LabColor.fromRgb(red.round(), green.round(), blue.round())
+          : null;
       _Cluster? closest;
       for (final cluster in clusters) {
-        if (cluster.distanceSquaredTo(red, green, blue) <= maxSquaredDistance) {
+        final isClose = useLab
+            ? bucketLab!.distanceTo(
+                    LabColor.fromRgb(
+                      cluster.red.round(),
+                      cluster.green.round(),
+                      cluster.blue.round(),
+                    ),
+                  ) <=
+                  labMergeDistance
+            : cluster.distanceSquaredTo(red, green, blue) <= maxSquaredDistance;
+        if (isClose) {
           closest = cluster;
           break;
         }
