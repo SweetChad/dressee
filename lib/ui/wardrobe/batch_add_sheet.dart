@@ -2,7 +2,6 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
-import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_result.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
@@ -13,8 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import '../common/labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
-
-const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// One editable row inside [BatchAddSheet].
 class _BatchDraft {
@@ -29,15 +26,16 @@ class _BatchDraft {
   final String photoPath;
   final TextEditingController name;
   final TextEditingController color;
-  ItemCategory category;
+  ItemCategory? category;
   Pattern pattern;
   bool expanded = false;
 }
 
 /// Bottom sheet that adds several wardrobe items from a multi-photo selection.
 ///
-/// Each photo is recognized independently; recognition failures fall back to a
-/// neutral draft so the photo is never lost. Pops the ready items when saved.
+/// Only colors are determined from each photo. Category and name are filled by
+/// the user, and failures fall back to a neutral draft so the photo is never
+/// lost. Pops the ready items when saved.
 class BatchAddSheet extends StatefulWidget {
   const BatchAddSheet({
     super.key,
@@ -127,22 +125,12 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
     }
 
     final colors = recognized?.colors ?? const <String>['#1C1B1A'];
-    final suggested = recognized == null
-        ? ''
-        : _nameSuggester.suggest(
-            category: recognized.category,
-            colors: recognized.colors,
-            sourcePath: sourcePath,
-            suggestedName: recognized.suggestedName,
-          );
     return _BatchDraft(
       photoPath: photoPath,
-      name: TextEditingController(
-        text: suggested.isEmpty ? 'Вещь $position' : suggested,
-      ),
+      name: TextEditingController(text: 'Вещь $position'),
       color: TextEditingController(text: colors.join(', ')),
-      category: recognized?.category ?? ItemCategory.top,
-      pattern: recognized?.pattern ?? Pattern.solid,
+      category: null,
+      pattern: Pattern.solid,
     );
   }
 
@@ -164,6 +152,12 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         return;
       }
     }
+    for (final draft in _drafts) {
+      if (draft.category == null) {
+        setState(() => _error = 'Выберите категорию у каждой вещи');
+        return;
+      }
+    }
     final colors = <List<String>>[];
     for (final draft in _drafts) {
       final parsed = parseHexColors(draft.color.text);
@@ -180,7 +174,7 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
         WardrobeItem(
           id: newEntityId('batch'),
           name: _drafts[index].name.text.trim(),
-          category: _drafts[index].category,
+          category: _drafts[index].category!,
           colors: colors[index],
           seasons: Season.values.toSet(),
           formality: Formality.casual,
@@ -224,8 +218,8 @@ class _BatchAddSheetState extends State<BatchAddSheet> {
                         ),
                         const SizedBox(height: AppSpacing.xs),
                         Text(
-                          'Выберите несколько фото — поля можно поправить перед '
-                          'сохранением.',
+                          'Выберите несколько фото — цвета определятся по фото, '
+                          'а категорию и название укажите сами.',
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: AppColors.textMuted,
                           ),
@@ -371,8 +365,9 @@ class _BatchDraftCard extends StatelessWidget {
                     initialValue: draft.category,
                     isExpanded: true,
                     decoration: const InputDecoration(
-                      labelText: 'Категория (предварительно)',
+                      labelText: 'Категория',
                     ),
+                    hint: const Text('Выберите категорию'),
                     items: ItemCategory.values
                         .map(
                           (category) => DropdownMenuItem<ItemCategory>(

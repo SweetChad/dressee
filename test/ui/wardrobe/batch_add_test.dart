@@ -103,8 +103,22 @@ Future<void> saveBatch(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> selectBatchCategory(
+  WidgetTester tester,
+  int index,
+  String label,
+) async {
+  final field = find.byKey(Key('batch-category-$index'));
+  await tester.ensureVisible(field);
+  await tester.pumpAndSettle();
+  await tester.tap(field);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  testWidgets('adds several recognized photos with editable names and categories',
+  testWidgets('adds several photos with determined colors and manual fields',
       (tester) async {
     final repository = InMemoryWardrobeRepository();
     final storage = MappingPhotoStorage(<String, String>{
@@ -157,18 +171,17 @@ void main() {
     expect(find.byKey(const Key('batch-name-0')), findsOneWidget);
     expect(find.byKey(const Key('batch-name-1')), findsOneWidget);
     expect(find.byKey(const Key('batch-name-2')), findsOneWidget);
-    expect(find.text('Платье'), findsWidgets);
-    expect(find.text('Джинсы'), findsWidgets);
-    expect(find.text('Ботинки'), findsWidgets);
+    expect(find.text('Выберите категорию'), findsNWidgets(3));
 
     await tester.enterText(
       find.byKey(const Key('batch-name-0')),
       'Летнее платье',
     );
-    await tester.tap(find.byKey(const Key('batch-category-1')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Верх').last);
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('batch-name-1')), 'Джинсы');
+    await tester.enterText(find.byKey(const Key('batch-name-2')), 'Ботинки');
+    await selectBatchCategory(tester, 0, 'Платье');
+    await selectBatchCategory(tester, 1, 'Верх');
+    await selectBatchCategory(tester, 2, 'Обувь');
 
     await saveBatch(tester);
 
@@ -184,7 +197,7 @@ void main() {
     expect(dress.name, 'Летнее платье');
     expect(dress.category, ItemCategory.dress);
     expect(dress.colors, <String>['#7A1F2B']);
-    expect(dress.pattern, Pattern.floral);
+    expect(dress.pattern, Pattern.solid);
     expect(dress.seasons, Season.values.toSet());
     expect(dress.formality, Formality.casual);
 
@@ -192,6 +205,10 @@ void main() {
     expect(jeans.name, 'Джинсы');
     expect(jeans.category, ItemCategory.top);
     expect(jeans.colors, <String>['#2B4C7E']);
+
+    final boots = saved.singleWhere((item) => item.photoPath == '/durable/boots.jpg');
+    expect(boots.name, 'Ботинки');
+    expect(boots.category, ItemCategory.shoes);
 
     expect(find.text('Добавлено 3 вещей'), findsOneWidget);
     expect(find.byKey(const Key('wardrobe-list')), findsOneWidget);
@@ -261,7 +278,9 @@ void main() {
     await pickBatchPhotos(tester);
 
     expect(find.text('Вещь 1'), findsWidgets);
+    expect(find.text('Выберите категорию'), findsOneWidget);
 
+    await selectBatchCategory(tester, 0, 'Верх');
     await saveBatch(tester);
 
     final saved = await repository.getAll();
@@ -304,11 +323,14 @@ void main() {
     expect(find.byKey(const Key('batch-name-0')), findsOneWidget);
     expect(find.byKey(const Key('batch-name-1')), findsNothing);
 
+    await tester.enterText(find.byKey(const Key('batch-name-0')), 'Джинсы');
+    await selectBatchCategory(tester, 0, 'Низ');
     await saveBatch(tester);
 
     final saved = await repository.getAll();
     expect(saved, hasLength(1));
     expect(saved.single.name, 'Джинсы');
+    expect(saved.single.category, ItemCategory.bottom);
   });
 
   testWidgets('reports a save failure without crashing', (tester) async {
@@ -331,6 +353,7 @@ void main() {
 
     await openBatch(tester);
     await pickBatchPhotos(tester);
+    await selectBatchCategory(tester, 0, 'Платье');
     await saveBatch(tester);
 
     expect(find.text('Не удалось сохранить вещи'), findsOneWidget);

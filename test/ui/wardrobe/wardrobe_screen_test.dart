@@ -186,13 +186,17 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Джинсы');
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Низ').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
     final saved = await repository.getAll();
     expect(saved, hasLength(1));
     expect(saved.single.name, 'Джинсы');
-    expect(saved.single.category, ItemCategory.top);
+    expect(saved.single.category, ItemCategory.bottom);
     expect(saved.single.colors, <String>['#1C1B1A']);
     expect(saved.single.photoPath, '/photos/item.jpg');
 

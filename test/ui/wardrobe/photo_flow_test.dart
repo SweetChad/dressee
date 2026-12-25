@@ -59,7 +59,7 @@ class ThrowingRecognitionService implements RecognitionService {
 }
 
 void main() {
-  testWidgets('fills the add item sheet from a recognized photo and saves it',
+  testWidgets('prefills the color from a photo and saves manual fields',
       (tester) async {
     final repository = InMemoryWardrobeRepository();
     final recognition = StubRecognitionService(
@@ -87,28 +87,32 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
 
-    // Recognition prefills the manual fields, which stay editable.
-    expect(find.text('Летнее платье'), findsOneWidget);
+    // Only the color is prefilled; category, name and pattern are manual.
+    expect(find.text('Летнее платье'), findsNothing);
     expect(find.text('#7A1F2B'), findsOneWidget);
-    expect(find.text('Платье'), findsWidgets);
+    expect(find.text('Выберите категорию'), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('add-item-name')),
-      'Платье в цветочек',
+      'Платье в цветочки',
     );
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Платье').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
     final saved = await repository.getAll();
     expect(saved, hasLength(1));
-    expect(saved.single.name, 'Платье в цветочек');
+    expect(saved.single.name, 'Платье в цветочки');
     expect(saved.single.category, ItemCategory.dress);
     expect(saved.single.colors, <String>['#7A1F2B']);
-    expect(saved.single.pattern, Pattern.floral);
+    expect(saved.single.pattern, Pattern.solid);
     expect(saved.single.photoPath, '/photos/dress.jpg');
 
     expect(find.byKey(const Key('add-item-name')), findsNothing);
-    expect(find.text('Платье в цветочек'), findsOneWidget);
+    expect(find.text('Платье в цветочки'), findsOneWidget);
   });
 
   testWidgets('adds a whole outfit from one photo', (tester) async {
@@ -226,7 +230,7 @@ void main() {
     expect(await repository.getAll(), isEmpty);
     expect(tester.takeException(), isNull);
     expect(find.byKey(const Key('add-item-name')), findsOneWidget);
-    expect(find.text('Не удалось распознать фото'), findsOneWidget);
+    expect(find.text('Не удалось определить цвет'), findsOneWidget);
   });
 
   testWidgets('outfit recognition failure shows an error without crashing',

@@ -2,7 +2,6 @@ import 'package:dressee/data/local/photo_storage.dart';
 import 'package:dressee/domain/models/models.dart';
 import 'package:dressee/domain/utils/hex_color.dart';
 import 'package:dressee/domain/utils/id_generator.dart';
-import 'package:dressee/services/recognition/item_name_suggester.dart';
 import 'package:dressee/services/recognition/recognition_service.dart';
 import 'package:dressee/services/recognition/stub_recognition_service.dart';
 import 'package:dressee/ui/theme/app_colors.dart';
@@ -13,8 +12,6 @@ import 'package:material_ui/material_ui.dart';
 import '../common/labels.dart';
 import 'photo_picker.dart';
 import 'photo_preview.dart';
-
-const ItemNameSuggester _nameSuggester = ItemNameSuggester();
 
 /// Bottom-sheet form for adding or editing a wardrobe item by hand or by photo.
 ///
@@ -32,10 +29,10 @@ class AddItemSheet extends StatefulWidget {
   /// Existing item to edit; `null` creates a new item.
   final WardrobeItem? initialItem;
 
-  /// Recognition service used by «Заполнить по фото».
+  /// Recognition service used by «Определить цвет».
   final RecognitionService? recognition;
 
-  /// Gallery photo source used by «Заполнить по фото».
+  /// Gallery photo source used by «Определить цвет».
   final PhotoPicker? photoPicker;
 
   /// Camera photo source used by the camera action.
@@ -68,12 +65,13 @@ class _AddItemSheetState extends State<AddItemSheet> {
   late final PhotoStorage _photoStorage =
       widget.photoStorage ?? const PassthroughPhotoStorage();
 
-  ItemCategory _category = ItemCategory.top;
+  ItemCategory? _category;
   Pattern _pattern = Pattern.solid;
   Formality _formality = Formality.casual;
   Set<Season> _seasons = Season.values.toSet();
   String? _photoPath;
   String? _nameError;
+  String? _categoryError;
   String? _colorError;
   String? _photoError;
   String? _recognitionError;
@@ -142,30 +140,18 @@ class _AddItemSheetState extends State<AddItemSheet> {
       if (!mounted) {
         return;
       }
+      // Only colors are genuinely read from the photo. Category, name and
+      // pattern stay manual so the UI never pretends to recognize them.
       setState(() {
-        final suggestedName = _nameSuggester.suggest(
-          category: primary.category,
-          colors: primary.colors,
-          sourcePath: pickedPath,
-          suggestedName: primary.suggestedName,
-        );
-        if (suggestedName.isNotEmpty) {
-          _nameController.text = suggestedName;
-          _nameError = null;
-        }
         _colorController.text = primary.colors.join(', ');
-        _category = primary.category;
-        _pattern = primary.pattern;
         _colorError = null;
       });
-      _categoryFieldKey.currentState?.didChange(primary.category);
-      _patternFieldKey.currentState?.didChange(primary.pattern);
     } on Object catch (_) {
       if (!mounted) {
         return;
       }
       setState(() {
-        _recognitionError = 'Не удалось распознать фото';
+        _recognitionError = 'Не удалось определить цвет';
       });
     } finally {
       if (mounted) {
@@ -187,12 +173,17 @@ class _AddItemSheetState extends State<AddItemSheet> {
     final colors = parseHexColors(_colorController.text);
 
     final nameError = name.isEmpty ? 'Укажите название' : null;
+    final categoryError = _category == null ? 'Выберите категорию' : null;
     final colorError = colors == null ? 'Формат: #RRGGBB' : null;
     final photoError = _photoPath == null ? 'Добавьте фото' : null;
 
-    if (nameError != null || colorError != null || photoError != null) {
+    if (nameError != null ||
+        categoryError != null ||
+        colorError != null ||
+        photoError != null) {
       setState(() {
         _nameError = nameError;
+        _categoryError = categoryError;
         _colorError = colorError;
         _photoError = photoError;
       });
@@ -206,7 +197,7 @@ class _AddItemSheetState extends State<AddItemSheet> {
       item = WardrobeItem(
         id: existing?.id ?? newEntityId('item'),
         name: name,
-        category: _category,
+        category: _category!,
         colors: colors!,
         seasons: _seasons,
         formality: _formality,
@@ -304,8 +295,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                                   : const Icon(Icons.photo_camera_outlined),
                               label: Text(
                                 _recognizing
-                                    ? 'Распознаём…'
-                                    : 'Заполнить по фото',
+                                    ? 'Определяем цвет…'
+                                    : 'Определить цвет',
                               ),
                             ),
                           ),
@@ -367,9 +358,11 @@ class _AddItemSheetState extends State<AddItemSheet> {
                         child: DropdownButtonFormField<ItemCategory>(
                           key: _categoryFieldKey,
                           initialValue: _category,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Категория',
+                            errorText: _categoryError,
                           ),
+                          hint: const Text('Выберите категорию'),
                           items: ItemCategory.values
                               .map(
                                   (category) => DropdownMenuItem<ItemCategory>(
@@ -380,7 +373,10 @@ class _AddItemSheetState extends State<AddItemSheet> {
                               .toList(),
                           onChanged: (value) {
                             if (value != null) {
-                              setState(() => _category = value);
+                              setState(() {
+                                _category = value;
+                                _categoryError = null;
+                              });
                             }
                           },
                         ),
@@ -469,8 +465,8 @@ class _AddItemSheetState extends State<AddItemSheet> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        'Заполните поля по фото или введите вручную — любое '
-                        'предложение можно изменить.',
+                        'Цвет определится по фото, а категорию, название и '
+                        'остальные поля выберите и заполните сами.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: AppColors.textMuted,
                         ),

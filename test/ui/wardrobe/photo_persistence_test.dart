@@ -68,6 +68,10 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Платье');
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Верх').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 

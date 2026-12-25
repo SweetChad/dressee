@@ -82,6 +82,13 @@ Future<void> pickPhoto(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> pickCategory(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const Key('add-item-category')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('blocks saving an item without a photo', (tester) async {
     final repository = InMemoryWardrobeRepository();
@@ -99,6 +106,7 @@ void main() {
     expect(find.byKey(const Key('add-item-name')), findsOneWidget);
 
     await pickPhoto(tester);
+    await pickCategory(tester, 'Верх');
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
@@ -123,6 +131,7 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-camera')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Снимок');
+    await pickCategory(tester, 'Верх');
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
@@ -142,6 +151,7 @@ void main() {
     await pickPhoto(tester);
 
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Рубашка');
+    await pickCategory(tester, 'Верх');
     await tester.enterText(
       find.byKey(const Key('add-item-color')),
       '#FFFFFF, #2B4C7E',

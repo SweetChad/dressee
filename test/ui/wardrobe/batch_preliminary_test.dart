@@ -19,7 +19,7 @@ class _Recognizer implements RecognitionService {
 }
 
 void main() {
-  testWidgets('batch sheet labels recognized fields as preliminary', (
+  testWidgets('batch sheet states that only colors are determined from photos', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -39,6 +39,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.textContaining('предварительно'), findsWidgets);
+    expect(find.textContaining('цвета определятся по фото'), findsOneWidget);
+    expect(find.text('Выберите категорию'), findsOneWidget);
   });
 }

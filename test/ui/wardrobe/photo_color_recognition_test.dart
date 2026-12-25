@@ -69,6 +69,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('#1E8E3E'), findsOneWidget);
+    expect(find.text('Выберите категорию'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('add-item-name')),
+      'Зелёная вещь',
+    );
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Верх').last);
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('add-item-color')), '#000000');
     await tester.tap(find.byKey(const Key('add-item-save')));
@@ -131,6 +141,13 @@ void main() {
       await tester.tap(find.text('Однотонный').last);
       await tester.pumpAndSettle();
 
+      final categoryField = find.byKey(const Key('batch-category-0'));
+      await tester.ensureVisible(categoryField);
+      await tester.tap(categoryField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Платье').last);
+      await tester.pumpAndSettle();
+
       await tester.ensureVisible(find.byKey(const Key('batch-add-save')));
       await tester.tap(find.byKey(const Key('batch-add-save')));
       await tester.pumpAndSettle();
@@ -142,7 +159,7 @@ void main() {
     },
   );
 
-  testWidgets('replaces a generic stub name with a smart Russian suggestion', (
+  testWidgets('does not invent a name or category from the photo path', (
     tester,
   ) async {
     final repository = InMemoryWardrobeRepository();
@@ -183,7 +200,9 @@ void main() {
     final nameField = tester.widget<TextField>(
       find.byKey(const Key('add-item-name')),
     );
-    expect(nameField.controller?.text, 'Белая рубашка');
+    expect(nameField.controller?.text, isEmpty);
+    expect(find.text('#FFFFFF'), findsOneWidget);
+    expect(find.text('Выберите категорию'), findsOneWidget);
   });
 
   testWidgets('batch draft rejects a malformed color', (tester) async {
@@ -224,6 +243,10 @@ void main() {
     await tester.tap(find.byKey(const Key('batch-details-0')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('batch-color-0')), 'red');
+    await tester.tap(find.byKey(const Key('batch-category-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Платье').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('batch-add-save')));
     await tester.tap(find.byKey(const Key('batch-add-save')));
     await tester.pumpAndSettle();

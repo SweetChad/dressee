@@ -98,14 +98,19 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Не удалось распознать фото'), findsOneWidget);
+    expect(find.text('Не удалось определить цвет'), findsOneWidget);
 
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Платье');
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Платье').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
     final saved = await repository.getAll();
     expect(saved, hasLength(1));
+    expect(saved.single.category, ItemCategory.dress);
     expect(saved.single.photoPath, '/photos/dress.jpg');
   });
 
@@ -121,6 +126,10 @@ void main() {
     await tester.tap(find.byKey(const Key('add-item-photo')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('add-item-name')), 'Платье');
+    await tester.tap(find.byKey(const Key('add-item-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Платье').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('add-item-save')));
     await tester.pumpAndSettle();
 
